@@ -1,0 +1,203 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* EleviaMD es una marca de tema claro: la variante oscura solo aplica si algún día se agrega la clase .dark. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Identidad EleviaMD — lujo vivo: marfil, burdeos intenso y dorado champaña.
+ * La landing usa los colores de marca directamente (ivory, bordeaux, gold…); la app de pacientes y médicos usa los
+ * nombres de shadcn (primary, sidebar, ok/warn/risk…), definidos aquí con la misma paleta.
+ *   --ok / --warn / --risk        texto e íconos (cumplen WCAG AA sobre su fondo -soft)
+ *   --ok-soft / ...               fondos de etiquetas y paneles
+ *   --ok-fill / ...               barras y puntos
+ */
+:root {
+  --background: #f6f1e9;
+  --foreground: #1f0a0d;
+  --card: #fffdf9;
+  --card-foreground: #1f0a0d;
+  --popover: #fffdf9;
+  --popover-foreground: #1f0a0d;
+  --surface: var(--card);
+  --muted: #efe6da;
+  --muted-foreground: #6e5b53;
+  --border: #e6dacb;
+  --input: #d9cab7;
+  --ring: #6b1426;
+  --primary: #4b0d1a;
+  --primary-foreground: #f6f1e9;
+  --primary-soft: #f3e4e2;
+  --secondary: #efe6da;
+  --secondary-foreground: #1f0a0d;
+  --accent: #efe6da;
+  --accent-foreground: #1f0a0d;
+  --destructive: #a3221c;
+  --sidebar: #1f0a0d;
+  --sidebar-foreground: #c9b7ac;
+  --sidebar-accent: #c8a165;
+  --ok: #1d5f3a;
+  --ok-soft: #e7f1e8;
+  --ok-fill: #3b8f5c;
+  --warn: #85480d;
+  --warn-soft: #f8ecdb;
+  --warn-fill: #c98a2e;
+  --risk: #93211f;
+  --risk-soft: #f8e6e4;
+  --risk-fill: #c94a43;
+  /* Par divergente para años ganados / perdidos. */
+  --gana: #1f7f6e;
+  --pierde: #b8562d;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  /* Marca (landing) */
+  --color-ivory: #f6f1e9;
+  --color-champagne: #ebdfcf;
+  --color-blush: #e3cdbb;
+  --color-line: #ded0bd;
+  --color-taupe: #7d6a62;
+  --color-gold: #c8a165;
+  --color-gold-soft: #e2c99c;
+  --color-bordeaux: #4b0d1a;
+  --color-wine: #6b1426;
+  --color-espresso: #1f0a0d;
+
+  --font-sans: var(--font-archivo);
+  --font-heading: var(--font-archivo);
+  --font-serif: var(--font-instrument-serif);
+
+  /* App (shadcn) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-ok-fill: var(--ok-fill);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-fill: var(--warn-fill);
+  --color-risk: var(--risk);
+  --color-risk-soft: var(--risk-soft);
+  --color-risk-fill: var(--risk-fill);
+  --color-gana: var(--gana);
+  --color-pierde: var(--pierde);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --shadow-card: 0 1px 2px rgb(31 10 13 / 0.04), 0 1px 3px rgb(31 10 13 / 0.03);
+  --shadow-elevated: 0 12px 32px -12px rgb(31 10 13 / 0.2);
+  --animate-entrada: entrada 0.35s ease-out both;
+
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: var(--color-bordeaux);
+    color: var(--color-ivory);
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Titulares: sans ancha en mayúsculas, como la referencia editorial */
+  .display {
+    font-stretch: 115%;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 1.02;
+    font-weight: 450;
+  }
+
+  /* Etiqueta pequeña en mayúsculas, recurrente en toda la página */
+  .eyebrow {
+    font-size: 0.7rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    font-weight: 500;
+    font-stretch: 110%;
+  }
+}
+
+/* Gradación fotográfica cálida y uniforme para todas las imágenes */
+.photo-grade {
+  filter: saturate(0.92) sepia(0.14) contrast(1.04) brightness(0.98);
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee {
+  animation: marquee 45s linear infinite;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+details summary::-webkit-details-marker {
+  display: none;
+}
+details[open] .faq-icon {
+  transform: rotate(45deg);
+}

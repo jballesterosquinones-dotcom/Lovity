@@ -1,0 +1,587 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, Eye, EyeOff, Pause, Play, Plus, Square, Trash2 } from "lucide-react";
+import { Chat } from "@/components/chat";
+import { ControlGlucemicoMedico } from "@/components/diabetes-medico";
+import { ResumenHistoriaMedico } from "@/components/historia-tarjetas";
+import { ComposicionMedico } from "@/components/composicion-medico";
+import { Badge, Boton, Card, Cargando, Confirmar, EstadoBadge, PageHeader, SeccionTitulo } from "@/components/kit";
+import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
+import { CONDICIONES, MEDICAMENTOS } from "@/data/cuestionario";
+import { PEPTIDOS } from "@/data/peptidos";
+import { calcularAlertas, ultimaActividad, type Severidad } from "@/lib/alertas";
+import { edadEnAnios, estadoImc, evaluarBiomarcador, formatoNumero, hoyISO, imc, phenoAge, valoresActuales } from "@/lib/calculos";
+import {
+  actualizarIndicacion,
+  borrarNota,
+  crearIndicacion,
+  crearNota,
+  expedientesDe,
+  indicacionesDe,
+  misPacientes,
+  notasDe,
+  textoFrecuencia,
+  useRol,
+  ETIQUETA_FRECUENCIA,
+  type Indicacion,
+  type NuevaIndicacion,
+  type Nota,
+  type PacienteVinculado,
+} from "@/lib/clinica";
+import { SUPLEMENTOS } from "@/lib/motor";
+import { cumplimientoAplicaciones, diasEntre, proximaAplicacion, resumenSemanal, type Frecuencia } from "@/lib/registro";
+import type { Datos } from "@/lib/tipos";
+import { cn } from "@/lib/utils";
+
+const TONO: Record<Severidad, "risk" | "warn" | "neutral"> = { risk: "risk", warn: "warn", info: "neutral" };
+const fechaCorta = (iso: string) => new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" });
+
+export default function ExpedientePacientePage() {
+  const { id } = useParams<{ id: string }>();
+  const { medico } = useRol();
+  const [paciente, setPaciente] = useState<PacienteVinculado | null | undefined>(undefined);
+  const [datos, setDatos] = useState<(Datos & { actualizado: string }) | null>(null);
+  const [notas, setNotas] = useState<Nota[]>([]);
+  const [indicaciones, setIndicaciones] = useState<Indicacion[]>([]);
+
+  const recargarClinica = useCallback(async () => {
+    const [n, i] = await Promise.all([notasDe(id), indicacionesDe(id)]);
+    setNotas(n);
+    setIndicaciones(i.filter((x) => x.medico_id === medico?.user_id));
+  }, [id, medico?.user_id]);
+
+  useEffect(() => {
+    void (async () => {
+      const lista = await misPacientes();
+      const p = lista.find((x) => x.paciente_id === id) ?? null;
+      setPaciente(p);
+      if (!p) return;
+      setDatos((await expedientesDe([id]))[id] ?? null);
+      await recargarClinica();
+    })();
+  }, [id, recargarClinica]);
+
+  if (paciente === undefined) return <Cargando />;
+  if (paciente === null)
+    return (
+      <Card className="text-center">
+        <p className="font-heading text-2xl font-medium">Este paciente no está vinculado contigo</p>
+        <p className="mt-2 text-sm text-muted-foreground">Es posible que haya retirado su autorización.</p>
+        <Link href="/medico" className="mt-6 inline-block text-sm font-semibold text-primary">
+          Volver a tus pacientes
+        </Link>
+      </Card>
+    );
+
+  const perfil = datos?.perfil ?? null;
+
+  return (
+    <>
+      <Link href="/medico" className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden /> Tus pacientes
+      </Link>
+      <PageHeader
+        eyebrow={`Paciente desde ${fechaCorta(paciente.desde)}`}
+        title={perfil?.nombre || paciente.correo}
+        description={
+          perfil
+            ? `${edadEnAnios(perfil.fechaNacimiento)} años · ${perfil.sexo === "F" ? "Mujer" : "Hombre"} · ${perfil.estaturaCm} cm · ${paciente.correo}`
+            : `${paciente.correo} · aún no completa su perfil`
+        }
+      />
+      <ResumenHistoriaMedico pacienteId={id} />
+      <div className="mt-10" />
+      {datos ? <Clinico datos={datos} /> : <Card className="text-sm text-muted-foreground">El paciente aún no tiene datos guardados en su expediente.</Card>}
+      {medico && <ControlGlucemicoMedico pacienteId={id} medicoId={medico.user_id} />}
+      {medico && <ComposicionMedico pacienteId={id} datos={datos} />}
+      {medico && (
+        <div className="mt-10 grid gap-8 lg:grid-cols-2">
+          <Indicaciones pacienteId={id} medicoId={medico.user_id} lista={indicaciones} alCambiar={recargarClinica} />
+          <Notas pacienteId={id} medicoId={medico.user_id} lista={notas} alCambiar={recargarClinica} />
+        </div>
+      )}
+      {medico && (
+        <section className="mt-10">
+          <SeccionTitulo>Mensajes</SeccionTitulo>
+          <Chat medicoId={medico.user_id} pacienteId={id} yo={medico.user_id} otro={perfil?.nombre?.split(" ")[0] || "tu paciente"} />
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Datos clínicos (solo lectura)
+
+function Clinico({ datos }: { datos: Datos & { actualizado: string } }) {
+  const hoy = hoyISO();
+  const perfil = datos.perfil;
+  const alertas = useMemo(() => calcularAlertas(datos, hoy), [datos, hoy]);
+  const valores = useMemo(() => valoresActuales(datos.mediciones, perfil), [datos.mediciones, perfil]);
+  const edadBio = perfil ? phenoAge(valores, perfil) : null;
+  const registro = datos.registro;
+  const semana = registro ? resumenSemanal(registro, datos.menu, datos.entrenamiento, hoy) : null;
+  const pesos = (registro?.medidas ?? []).filter((m) => m.pesoKg);
+  const ultima = ultimaActividad(datos);
+
+  const laboratorios = Object.values(valores)
+    .map((v) => {
+      const b = BIOMARCADOR_POR_CLAVE[v.clave];
+      return b && perfil ? { v, b, tramo: evaluarBiomarcador(b, v.valor, perfil.sexo) } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => ({ risk: 0, warn: 1, ok: 2 })[a.tramo.estado] - ({ risk: 0, warn: 1, ok: 2 })[b.tramo.estado]);
+
+  return (
+    <div className="space-y-10">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Dato etiqueta="Peso actual" valor={perfil ? `${formatoNumero(perfil.pesoKg)} kg` : "—"} nota={pesos.length >= 2 ? `${formatoNumero(pesos.at(-1)!.pesoKg! - pesos[0].pesoKg!)} kg desde ${fechaCorta(pesos[0].fecha)}` : undefined} />
+        <Dato etiqueta="IMC" valor={perfil ? formatoNumero(imc(perfil)) : "—"} nota={perfil ? estadoImc(imc(perfil)).etiqueta : undefined} />
+        <Dato
+          etiqueta="Edad biológica"
+          valor={edadBio?.ok ? `${formatoNumero(edadBio.edadBiologica, 0)} años` : "—"}
+          nota={edadBio?.ok ? `${edadBio.diferencia > 0 ? "+" : ""}${formatoNumero(edadBio.diferencia)} vs. cronológica` : "Faltan estudios"}
+        />
+        <Dato etiqueta="Último registro" valor={ultima ? (diasEntre(ultima, hoy) === 0 ? "Hoy" : `Hace ${diasEntre(ultima, hoy)} d`) : "Nunca"} nota={`Expediente actualizado ${fechaCorta(datos.actualizado)}`} />
+      </div>
+
+      <section>
+        <SeccionTitulo cuenta={alertas.length}>Alertas de seguimiento</SeccionTitulo>
+        {alertas.length ? (
+          <Card className="divide-y p-0">
+            {alertas.map((a) => (
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                <div>
+                  <p className="font-medium">{a.titulo}</p>
+                  <p className="text-sm text-muted-foreground">{a.detalle}</p>
+                </div>
+                <Badge tone={TONO[a.severidad]}>{a.severidad === "risk" ? "Atención" : a.severidad === "warn" ? "Seguimiento" : "Recordatorio"}</Badge>
+              </div>
+            ))}
+          </Card>
+        ) : (
+          <Card className="text-sm text-ok">Sin alertas: el paciente va al día.</Card>
+        )}
+      </section>
+
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section className="min-w-0">
+          <SeccionTitulo cuenta={laboratorios.length}>Laboratorios (último valor)</SeccionTitulo>
+          {laboratorios.length ? (
+            <Card className="max-h-[28rem] divide-y overflow-y-auto p-0">
+              {laboratorios.map(({ v, b, tramo }) => (
+                <div key={v.clave} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium">{b.nombre}</p>
+                    <p className="text-xs text-muted-foreground">{fechaCorta(v.fecha)}{v.calculado ? " · calculado" : ""}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="tabular-nums">
+                      {formatoNumero(v.valor, v.valor < 10 ? 2 : 0)} <span className="text-muted-foreground">{b.unidad}</span>
+                    </span>
+                    <EstadoBadge estado={tramo.estado}>{tramo.etiqueta}</EstadoBadge>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          ) : (
+            <Card className="text-sm text-muted-foreground">Sin estudios capturados.</Card>
+          )}
+        </section>
+
+        <section className="space-y-8">
+          <div>
+            <SeccionTitulo>Tratamientos que registra el paciente</SeccionTitulo>
+            {(registro?.tratamientos ?? []).length ? (
+              <div className="space-y-3">
+                {registro!.tratamientos.map((t) => {
+                  const apego = cumplimientoAplicaciones(t, hoy);
+                  const proxima = proximaAplicacion(t);
+                  const efectos = t.efectos.slice(-3);
+                  return (
+                    <Card key={t.id} className="p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold">{t.nombre}</p>
+                        <Badge tone={t.estado === "activo" ? "primary" : "neutral"}>{mayuscula(t.estado)}</Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Dosis actual: {t.dosis.at(-1)?.cantidad ?? "—"} · {t.frecuencia} · desde {fechaCorta(t.inicio)}
+                        {t.indicadoPorMedico ? " · indicado por médico" : ""}
+                      </p>
+                      <div className="mt-3 grid grid-cols-3 gap-3 text-sm">
+                        <p>
+                          <span className="block text-xs text-muted-foreground">Apego</span>
+                          {apego.porcentaje === null ? "—" : `${apego.porcentaje}%`} <span className="text-xs text-muted-foreground">({apego.hechas}/{apego.esperadas || "—"})</span>
+                        </p>
+                        <p>
+                          <span className="block text-xs text-muted-foreground">Próxima</span>
+                          {proxima ? fechaCorta(proxima) : "—"}
+                        </p>
+                        <p>
+                          <span className="block text-xs text-muted-foreground">Efectos</span>
+                          {efectos.length ? efectos.map((e) => `${e.lista.join(", ")} (${e.intensidad})`).join("; ") : "Ninguno"}
+                        </p>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+            ) : (
+              <Card className="text-sm text-muted-foreground">No registra tratamientos.</Card>
+            )}
+          </div>
+
+          {semana && (
+            <div>
+              <SeccionTitulo>Esta semana</SeccionTitulo>
+              <Card className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                <p>
+                  <span className="block text-xs text-muted-foreground">Días registrados</span>
+                  {semana.diasRegistrados} / 7
+                </p>
+                <p>
+                  <span className="block text-xs text-muted-foreground">Apego al menú</span>
+                  {semana.comidas.cumplimiento === null ? "—" : `${semana.comidas.cumplimiento}%`}
+                </p>
+                <p>
+                  <span className="block text-xs text-muted-foreground">Ejercicio</span>
+                  {semana.ejercicio.minutos} min
+                </p>
+                <p>
+                  <span className="block text-xs text-muted-foreground">Sueño promedio</span>
+                  {semana.sueno === null ? "—" : `${semana.sueno} h`}
+                </p>
+              </Card>
+            </div>
+          )}
+
+          {pesos.length >= 2 && (
+            <div>
+              <SeccionTitulo>Evolución del peso</SeccionTitulo>
+              <Card>
+                <GraficaPeso puntos={pesos.map((m) => ({ fecha: m.fecha, valor: m.pesoKg! }))} />
+              </Card>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {perfil && (perfil.condiciones.length > 0 || perfil.medicamentos.length > 0) && (
+        <section>
+          <SeccionTitulo>Antecedentes</SeccionTitulo>
+          <Card className="grid gap-4 text-sm sm:grid-cols-2">
+            <p>
+              <span className="block text-xs text-muted-foreground">Condiciones</span>
+              {perfil.condiciones.map((id) => CONDICIONES.find((c) => c.id === id)?.texto ?? id).join(", ") || "Ninguna"}
+            </p>
+            <p>
+              <span className="block text-xs text-muted-foreground">Medicamentos</span>
+              {perfil.medicamentos.map((id) => MEDICAMENTOS.find((m) => m.id === id)?.texto ?? id).join(", ") || "Ninguno"}
+            </p>
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Dato({ etiqueta, valor, nota }: { etiqueta: string; valor: string; nota?: string }) {
+  return (
+    <Card className="p-5">
+      <p className="text-sm text-muted-foreground">{etiqueta}</p>
+      <p className="mt-2 font-heading text-3xl font-medium leading-none">{valor}</p>
+      {nota && <p className="mt-2 text-xs text-muted-foreground">{nota}</p>}
+    </Card>
+  );
+}
+
+function GraficaPeso({ puntos }: { puntos: { fecha: string; valor: number }[] }) {
+  const min = Math.min(...puntos.map((p) => p.valor));
+  const max = Math.max(...puntos.map((p) => p.valor));
+  const rango = max - min || 1;
+  const x = (i: number) => (i / (puntos.length - 1)) * 300;
+  const y = (v: number) => 90 - ((v - min) / rango) * 80;
+  const linea = puntos.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.valor).toFixed(1)}`).join(" ");
+  return (
+    <figure>
+      <svg viewBox="0 0 300 100" className="h-32 w-full" role="img" aria-label={`Peso de ${formatoNumero(puntos[0].valor)} a ${formatoNumero(puntos.at(-1)!.valor)} kg`}>
+        <path d={`${linea} L300 100 L0 100 Z`} fill="var(--primary)" opacity="0.07" />
+        <path d={linea} fill="none" stroke="var(--primary)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption className="mt-2 flex justify-between text-xs text-muted-foreground">
+        <span>
+          {fechaCorta(puntos[0].fecha)} · {formatoNumero(puntos[0].valor)} kg
+        </span>
+        <span>
+          {fechaCorta(puntos.at(-1)!.fecha)} · {formatoNumero(puntos.at(-1)!.valor)} kg
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+// ---------------------------------------------------------------- Indicaciones del médico
+
+const CATALOGO = [
+  ...PEPTIDOS.filter((p) => !p.noEsPeptido).map((p) => ({ tipo: "peptido" as const, ref: p.id, nombre: p.nombre })),
+  ...SUPLEMENTOS.map((s) => ({ tipo: "suplemento" as const, ref: s.id, nombre: s.nombre })),
+];
+
+const VACIA: NuevaIndicacion = { tipo: "peptido", ref: "", nombre: "", dosis: "", frecuencia: "semanal", cada_dias: null, inicio: "", fin: null, instrucciones: "" };
+const CAMPO = "mt-1 w-full rounded-xl border border-input bg-card px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+
+function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: string; medicoId: string; lista: Indicacion[]; alCambiar: () => Promise<void> }) {
+  const [abierto, setAbierto] = useState(false);
+  const [form, setForm] = useState<NuevaIndicacion>({ ...VACIA, inicio: hoyISO() });
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [ajuste, setAjuste] = useState<{ id: string; dosis: string } | null>(null);
+
+  const correr = async (fn: () => Promise<void>) => {
+    setError(null);
+    setGuardando(true);
+    try {
+      await fn();
+      await alCambiar();
+    } catch {
+      setError("No se pudo guardar. Intenta de nuevo.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between">
+        <SeccionTitulo cuenta={lista.length} className="mb-0">
+          Indicaciones
+        </SeccionTitulo>
+        <Boton variant="secondary" onClick={() => setAbierto(!abierto)}>
+          <Plus className="size-4" aria-hidden /> Nueva indicación
+        </Boton>
+      </div>
+
+      {abierto && (
+        <Card className="mb-4">
+          <form
+            className="grid gap-3 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void correr(async () => {
+                await crearIndicacion(pacienteId, medicoId, { ...form, cada_dias: form.frecuencia === "personalizada" ? form.cada_dias : null, fin: form.fin || null });
+                setForm({ ...VACIA, inicio: hoyISO() });
+                setAbierto(false);
+              });
+            }}
+          >
+            <label className="text-sm sm:col-span-2">
+              Péptido o suplemento
+              <input
+                list="catalogo"
+                required
+                className={CAMPO}
+                value={form.nombre}
+                onChange={(e) => {
+                  const del = CATALOGO.find((c) => c.nombre === e.target.value);
+                  setForm({ ...form, nombre: e.target.value, ref: del?.ref ?? "", tipo: del?.tipo ?? form.tipo });
+                }}
+              />
+              <datalist id="catalogo">
+                {CATALOGO.map((c) => (
+                  <option key={`${c.tipo}-${c.ref}`} value={c.nombre} />
+                ))}
+              </datalist>
+            </label>
+            <label className="text-sm">
+              Dosis
+              <input required placeholder="p. ej. 0.25 mg" className={CAMPO} value={form.dosis} onChange={(e) => setForm({ ...form, dosis: e.target.value })} />
+            </label>
+            <label className="text-sm">
+              Frecuencia
+              <select className={CAMPO} value={form.frecuencia} onChange={(e) => setForm({ ...form, frecuencia: e.target.value as Frecuencia })}>
+                {Object.entries(ETIQUETA_FRECUENCIA).map(([v, t]) => (
+                  <option key={v} value={v}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {form.frecuencia === "personalizada" && (
+              <label className="text-sm">
+                Cada cuántos días
+                <input type="number" min={1} max={90} required className={CAMPO} value={form.cada_dias ?? ""} onChange={(e) => setForm({ ...form, cada_dias: Number(e.target.value) || null })} />
+              </label>
+            )}
+            <label className="text-sm">
+              Inicio
+              <input type="date" required className={CAMPO} value={form.inicio} onChange={(e) => setForm({ ...form, inicio: e.target.value })} />
+            </label>
+            <label className="text-sm">
+              Fin (opcional)
+              <input type="date" className={CAMPO} value={form.fin ?? ""} onChange={(e) => setForm({ ...form, fin: e.target.value || null })} />
+            </label>
+            <label className="text-sm sm:col-span-2">
+              Instrucciones para el paciente
+              <textarea rows={3} maxLength={1000} className={CAMPO} value={form.instrucciones} onChange={(e) => setForm({ ...form, instrucciones: e.target.value })} />
+            </label>
+            {error && <p className="text-sm text-risk sm:col-span-2">{error}</p>}
+            <div className="flex gap-3 sm:col-span-2">
+              <Boton type="submit" disabled={guardando}>
+                {guardando ? "Guardando…" : "Guardar indicación"}
+              </Boton>
+              <Boton variant="ghost" onClick={() => setAbierto(false)}>
+                Cancelar
+              </Boton>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {lista.length === 0 && !abierto ? (
+        <Card className="text-sm text-muted-foreground">Aún no hay indicaciones. El paciente verá en su app las que agregues aquí.</Card>
+      ) : (
+        <div className="space-y-3">
+          {lista.map((i) => (
+            <Card key={i.id} className={cn("p-5", i.estado !== "activa" && "opacity-70")}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold">{i.nombre}</p>
+                <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{mayuscula(i.estado)}</Badge>
+              </div>
+              <p className="mt-1 text-sm">
+                {i.dosis} · {textoFrecuencia(i)} · desde {fechaCorta(i.inicio)}
+                {i.fin ? ` hasta ${fechaCorta(i.fin)}` : ""}
+              </p>
+              {i.instrucciones && <p className="mt-2 text-sm text-muted-foreground">{i.instrucciones}</p>}
+              {ajuste?.id === i.id ? (
+                <form
+                  className="mt-4 flex flex-wrap gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void correr(async () => {
+                      await actualizarIndicacion(i.id, { dosis: ajuste.dosis });
+                      setAjuste(null);
+                    });
+                  }}
+                >
+                  <input autoFocus required className={cn(CAMPO, "mt-0 w-40")} value={ajuste.dosis} onChange={(e) => setAjuste({ ...ajuste, dosis: e.target.value })} aria-label="Nueva dosis" />
+                  <Boton type="submit" disabled={guardando}>
+                    Guardar dosis
+                  </Boton>
+                  <Boton variant="ghost" onClick={() => setAjuste(null)}>
+                    Cancelar
+                  </Boton>
+                </form>
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {i.estado === "activa" && (
+                    <Boton variant="secondary" onClick={() => setAjuste({ id: i.id, dosis: i.dosis })}>
+                      Ajustar dosis
+                    </Boton>
+                  )}
+                  {i.estado === "activa" ? (
+                    <Boton variant="ghost" disabled={guardando} onClick={() => void correr(() => actualizarIndicacion(i.id, { estado: "suspendida" }))}>
+                      <Pause className="size-4" aria-hidden /> Suspender
+                    </Boton>
+                  ) : i.estado === "suspendida" ? (
+                    <Boton variant="ghost" disabled={guardando} onClick={() => void correr(() => actualizarIndicacion(i.id, { estado: "activa" }))}>
+                      <Play className="size-4" aria-hidden /> Reactivar
+                    </Boton>
+                  ) : null}
+                  {i.estado !== "terminada" && (
+                    <Boton variant="ghost" disabled={guardando} onClick={() => void correr(() => actualizarIndicacion(i.id, { estado: "terminada", fin: hoyISO() }))}>
+                      <Square className="size-4" aria-hidden /> Terminar
+                    </Boton>
+                  )}
+                </div>
+              )}
+            </Card>
+          ))}
+          {error && !abierto && <p className="text-sm text-risk">{error}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- Notas clínicas
+
+function Notas({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: string; medicoId: string; lista: Nota[]; alCambiar: () => Promise<void> }) {
+  const [texto, setTexto] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const propias = lista.filter((n) => n.medico_id === medicoId);
+
+  return (
+    <section>
+      <SeccionTitulo cuenta={propias.length}>Notas clínicas</SeccionTitulo>
+      <Card className="mb-4">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(null);
+            setGuardando(true);
+            try {
+              await crearNota(pacienteId, medicoId, texto.trim(), visible);
+              setTexto("");
+              setVisible(false);
+              await alCambiar();
+            } catch {
+              setError("No se pudo guardar la nota.");
+            } finally {
+              setGuardando(false);
+            }
+          }}
+        >
+          <textarea required rows={4} maxLength={5000} placeholder="Evolución, hallazgos, plan…" className={cn(CAMPO, "mt-0")} value={texto} onChange={(e) => setTexto(e.target.value)} aria-label="Nueva nota clínica" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+              Compartir con el paciente
+            </label>
+            <Boton type="submit" disabled={guardando || !texto.trim()}>
+              {guardando ? "Guardando…" : "Guardar nota"}
+            </Boton>
+          </div>
+          {error && <p className="mt-2 text-sm text-risk">{error}</p>}
+        </form>
+      </Card>
+      <div className="space-y-3">
+        {propias.map((n) => (
+          <Card key={n.id} className="p-5">
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <span>{new Date(n.creado).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}</span>
+              <span className="flex items-center gap-3">
+                {n.visible_paciente ? (
+                  <span className="flex items-center gap-1 text-primary">
+                    <Eye className="size-3.5" aria-hidden /> Compartida
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <EyeOff className="size-3.5" aria-hidden /> Privada
+                  </span>
+                )}
+                <Confirmar
+                  trigger={
+                    <button type="button" aria-label="Borrar nota" className="hover:text-risk">
+                      <Trash2 className="size-3.5" aria-hidden />
+                    </button>
+                  }
+                  titulo="¿Borrar esta nota?"
+                  descripcion="La nota se eliminará del expediente. Esta acción no se puede deshacer."
+                  accion="Borrar"
+                  onConfirmar={() => void borrarNota(n.id).then(alCambiar)}
+                />
+              </span>
+            </div>
+            <p className="mt-2 whitespace-pre-wrap text-sm">{n.texto}</p>
+          </Card>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

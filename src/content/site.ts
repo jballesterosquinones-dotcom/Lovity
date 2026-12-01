@@ -7,7 +7,7 @@ const img = (id: string, w = 1600) =>
 export const images = {
   hero: img("1544005313-94ddf0286df2", 2400),
   weight: img("1571019613454-1cb2f99b2d8b"),
-  diabetes: img("1490645935967-10de6ba17061"),
+  food: img("1490645935967-10de6ba17061"),
   longevity: img("1519699047748-de8e457a634e"),
   vitality: img("1508214751196-bcfd4ca60f91"),
   method: img("1544367567-0f2fcb009e0b", 2400),
@@ -17,147 +17,135 @@ export const images = {
 };
 
 export const nav = [
-  { label: "Tratamientos", href: "#tratamientos" },
-  { label: "Péptidos", href: "#peptidos" },
+  { label: "Nutrición", href: "#nutricion" },
+  { label: "Longevidad", href: "#longevidad" },
+  { label: "Programas", href: "#programas" },
   { label: "Cómo funciona", href: "#como-funciona" },
   { label: "Planes", href: "#planes" },
   { label: "Para médicos", href: "#medicos" },
 ];
 
 export const trustBadges = [
-  "Especialistas en péptidos",
-  "Médicos certificados",
+  "Nutrición personalizada",
+  "Medicina de longevidad",
+  "Médicos y nutriólogos certificados",
+  "Tus estudios, explicados en simple",
   "Telemedicina en todo México",
-  "Monitoreo continuo de tu tratamiento",
-  "Farmacia con licencia sanitaria",
-  "Soporte médico 24/7",
+  "Seguimiento continuo",
 ];
 
+/**
+ * Programas. El `slug` se guarda en la tabla leads y solo admite peso, diabetes, longevidad o prevencion
+ * (ver supabase/migrations/20261024000000_create_leads.sql y ETIQUETA_TRATAMIENTO en lib/admin.ts).
+ */
 export const treatments = [
+  {
+    slug: "prevencion",
+    name: "Nutrición y prevención",
+    tagline: "Come según tu cuerpo y tus estudios",
+    description:
+      "Menús semanales a tu medida, análisis de comida por foto y un nutriólogo que ajusta tu plan según tus resultados de laboratorio.",
+    image: images.food,
+  },
+  {
+    slug: "longevidad",
+    name: "Longevidad",
+    tagline: "Más años, y con buena salud",
+    description:
+      "Tus análisis de sangre explicados, tu composición corporal y tu esperanza de vida, con un plan de acciones ordenado por impacto.",
+    image: images.longevity,
+  },
   {
     slug: "peso",
     name: "Control de peso",
-    tagline: "Péptidos GLP-1 bajo supervisión médica",
+    tagline: "Sin dietas imposibles",
     description:
-      "Semaglutida, tirzepatida o semaglutida oral con un protocolo diseñado para tu cuerpo, tu metabolismo y tu ritmo de vida.",
+      "Nutrición, movimiento y descanso con seguimiento mes a mes. Si tu médico lo indica, se suma tratamiento médico.",
     image: images.weight,
   },
   {
     slug: "diabetes",
-    name: "Diabetes tipo 2",
-    tagline: "Control glucémico sin traslados",
+    name: "Diabetes y prediabetes",
+    tagline: "Recupera el control de tu glucosa",
     description:
-      "Seguimiento continuo de glucosa, ajuste de medicamento y nutrición clínica para recuperar el control de tu salud.",
-    image: images.diabetes,
-  },
-  {
-    slug: "longevidad",
-    name: "Longevidad celular",
-    tagline: "Energía y reparación desde la célula",
-    description:
-      "Protocolos con NAD+ y glutatión para apoyar tu energía, tu claridad mental y la defensa antioxidante de tu cuerpo.",
-    image: images.longevity,
-  },
-  {
-    slug: "prevencion",
-    name: "Prevención y vitalidad",
-    tagline: "Cuidar hoy la salud de mañana",
-    description:
-      "Medicina preventiva con péptidos, laboratorios periódicos y métricas de salud para envejecer con plenitud.",
+      "Nutrición clínica, monitoreo de glucosa y ajustes de tratamiento con tu especialista, sin traslados.",
     image: images.vitality,
   },
 ];
 
-// TODO: confirmar el catálogo final de péptidos y su estatus regulatorio (COFEPRIS).
-export const peptides = [
-  { name: "Semaglutida", form: "Inyectable semanal", note: "Control de peso", text: "Regula el apetito y la glucosa con un protocolo ajustado mes a mes." },
-  { name: "Tirzepatida", form: "Inyectable semanal", note: "Control de peso", text: "Doble acción GLP-1 / GIP para un control metabólico más profundo." },
-  { name: "Semaglutida oral", form: "Tableta diaria", note: "Nuevo", text: "La eficacia de un GLP-1, sin inyecciones, en una toma diaria." },
-  { name: "NAD+", form: "Protocolo de longevidad", note: "Longevidad", text: "Apoya la energía celular, la claridad mental y la reparación." },
-  { name: "Glutatión", form: "Protocolo antioxidante", note: "Prevención", text: "El antioxidante maestro para la piel, la recuperación y el detox." },
-  { name: "Sermorelina", form: "Protocolo de vitalidad", note: "Vitalidad", text: "Favorece el descanso profundo, la recuperación y la composición corporal." },
+/** Herramientas de nutrición que ya existen en la app. */
+export const nutritionFeatures = [
+  { title: "Analiza tu comida con una foto", text: "Calorías, proteína, carbohidratos, grasa y fibra al instante, con consejos según tus metas." },
+  { title: "Menú semanal a tu medida", text: "Recetas que respetan tus gustos, tu presupuesto y lo que dicen tus estudios." },
+  { title: "Tu nutriólogo, de cabecera", text: "Revisa tu avance, resuelve dudas y ajusta tu plan sin que tengas que empezar de cero." },
+  { title: "Movimiento incluido", text: "Un plan de ejercicio que acompaña tu alimentación, para cuidar músculo y energía." },
 ];
 
-// TODO: confirmar con la farmacia aliada qué certificados de análisis entrega por lote.
-export const qualityTests = ["Potencia", "Esterilidad", "Pureza", "Endotoxinas"];
-
-export const assurances = [
-  "Revisión médica en cada protocolo",
-  "Farmacia con licencia sanitaria",
-  "Telemedicina en todo México",
-  "Entrega discreta a domicilio",
+/** Herramientas de longevidad que ya existen en la app. */
+export const longevityFeatures = [
+  { title: "Tus análisis, en simple", text: "Cada valor de tus estudios explicado: qué es, por qué importa y qué hacer." },
+  { title: "Tu esperanza de vida", text: "Cuántos años podrías vivir y cuántos con buena salud, según tus datos." },
+  { title: "Composición corporal", text: "Grasa, músculo y métricas metabólicas: lo que la báscula no te dice." },
+  { title: "Un plan ordenado por impacto", text: "Acciones concretas, empezando por las que más años saludables te suman." },
 ];
 
-export const peptideScience = [
-  {
-    title: "Mensajeros naturales",
-    text: "Los péptidos son cadenas cortas de aminoácidos que tu cuerpo ya usa para comunicar a sus células qué hacer: regular el apetito, la glucosa, la energía o la reparación.",
-  },
-  {
-    title: "Una tendencia global con respaldo clínico",
-    text: "De los GLP-1 para el control metabólico a los protocolos de longevidad, los péptidos están transformando la medicina en todo el mundo.",
-  },
-  {
-    title: "Siempre bajo supervisión médica",
-    text: "Cada protocolo se prescribe tras una evaluación, se dosifica de forma personalizada y se monitorea de cerca desde nuestra plataforma.",
-  },
-];
+export const biomarkers = ["Glucosa", "HbA1c", "Colesterol LDL", "Triglicéridos", "Vitamina D", "Masa muscular", "Presión arterial", "Sueño"];
 
 export const doctorBenefits = [
   {
-    title: "Metodología EleviaMD",
-    text: "Protocolos clínicos con péptidos, guías de dosificación y formación continua para tu práctica.",
+    title: "Metodología Lovity",
+    text: "Protocolos de nutrición clínica, medicina preventiva y longevidad, con guías y formación continua para tu práctica.",
   },
   {
     title: "Sistema de gestión clínica",
-    text: "Expediente, monitoreo de salud y seguimiento de la aplicación de péptidos de cada paciente en una sola plataforma.",
+    text: "Expediente, estudios, nutrición y seguimiento de cada paciente en una sola plataforma.",
   },
   {
     title: "Pacientes y marca",
-    text: "Forma parte de una marca aspiracional y recibe pacientes que buscan un tratamiento acompañado.",
+    text: "Forma parte de una marca aspiracional y recibe pacientes que buscan un acompañamiento serio y constante.",
   },
   {
     title: "Suministro y logística",
-    text: "Acceso a farmacia aliada con licencia y entrega a domicilio para tus pacientes.",
+    text: "Cuando un tratamiento lo requiere, acceso a farmacia aliada con licencia y entrega a domicilio.",
   },
 ];
 
 export const pillars = [
   {
-    title: "Come rico, sin dietas restrictivas",
-    text: "Planes nutricionales personalizados que se adaptan a tus gustos, tu agenda y tus restaurantes favoritos.",
+    title: "Nutrición a tu medida",
+    text: "Come rico y sin dietas restrictivas: planes que se adaptan a tus gustos, tu agenda y tus estudios.",
+  },
+  {
+    title: "Longevidad medible",
+    text: "Laboratorios, composición corporal y métricas que muestran si de verdad estás ganando salud.",
+  },
+  {
+    title: "Movimiento y descanso",
+    text: "Ejercicio y sueño como parte del plan, no como un extra: cuidan tu músculo, tu energía y tu ánimo.",
   },
   {
     title: "Especialistas de cabecera",
-    text: "Endocrinólogos e internistas que conocen tu historia y acompañan cada etapa de tu tratamiento.",
+    text: "Nutriólogos, endocrinólogos e internistas que conocen tu historia y acompañan cada etapa.",
   },
   {
-    title: "Entiende cómo cambia tu cuerpo",
-    text: "Análisis de composición corporal que va más allá de la báscula: grasa, músculo y métricas metabólicas.",
-  },
-  {
-    title: "Un protocolo solo para ti",
-    text: "Péptidos GLP-1 y de longevidad prescritos, dosificados y ajustados bajo supervisión especializada.",
-  },
-  {
-    title: "Evalúa tus comidas al instante",
-    text: "Escanea tu platillo y conoce su valor nutricional en segundos desde la app.",
+    title: "Tratamiento médico, si hace falta",
+    text: "Cuando tu especialista lo indica, medicamentos o péptidos con receta, farmacia con licencia y seguimiento.",
   },
 ];
 
 export const appFeatures = [
-  { title: "Monitoreo de tu protocolo", text: "Registro de cada aplicación de péptidos, dosis y recordatorios." },
-  { title: "Evolución corporal", text: "Peso, composición corporal y glucosa mes a mes." },
-  { title: "Plan de alimentación", text: "Diseñado por nutriólogos, ajustado a tus metas." },
-  { title: "Tu médico, en un mensaje", text: "Telemedicina y ajustes de tratamiento sin salir de casa." },
+  { title: "Análisis de comida por foto", text: "Sabe qué estás comiendo y cómo encaja en tu plan." },
+  { title: "Menú y ejercicio de la semana", text: "Tu plan del día, siempre a la mano." },
+  { title: "Tus estudios y tu progreso", text: "Laboratorios, peso, composición corporal y glucosa mes a mes." },
+  { title: "Tu equipo, en un mensaje", text: "Médico y nutriólogo por telemedicina, sin salir de casa." },
 ];
 
 export const steps = [
-  { title: "Evaluación en línea", text: "Responde un cuestionario médico en menos de 5 minutos." },
+  { title: "Evaluación en línea", text: "Responde un cuestionario de salud y hábitos en menos de 5 minutos." },
   { title: "Laboratorios", text: "Realiza tus estudios con nuestros laboratorios aliados cerca de ti." },
-  { title: "Consulta médica", text: "Tu especialista revisa resultados y diseña tu protocolo a la medida." },
-  { title: "Inicia tu tratamiento", text: "Recibe tu medicamento en casa, tu plan alimenticio y acceso a la app." },
-  { title: "Acompañamiento 24/7", text: "Resolvemos dudas y ajustamos dosis en todo momento." },
+  { title: "Consulta con tu especialista", text: "Revisa tus resultados contigo y diseña tu plan de nutrición y longevidad." },
+  { title: "Empieza tu plan", text: "Menú, ejercicio y acceso a la app. Tratamiento médico solo si lo necesitas." },
+  { title: "Seguimiento continuo", text: "Medimos tu avance y ajustamos el plan contigo cada mes." },
 ];
 
 /**
@@ -186,7 +174,7 @@ export const plans = [
     name: "Bienestar y belleza",
     description: "Acompañamiento médico y de estilo de vida para verte y sentirte mejor.",
     precioMensual: 590,
-    features: ["Análisis médico", "Telemedicina", "Protocolos de péptidos", "Nutriólogo", "Análisis de comida por foto", "Entrenador deportivo", "Descuento especial en péptidos", "Descuentos en el Marketplace"],
+    features: ["Análisis médico", "Nutriólogo", "Análisis de comida por foto", "Entrenador deportivo", "Telemedicina", "Protocolos de péptidos", "Descuento especial en péptidos", "Descuentos en el Marketplace"],
     cta: "Elegir plan",
     href: "#evaluacion",
     featured: false,
@@ -196,7 +184,7 @@ export const plans = [
     name: "Control de peso y diabetes",
     description: "Tu tratamiento médico completo para bajar de peso o controlar tu glucosa.",
     precioMensual: 3000,
-    features: ["Análisis médico", "Telemedicina", "Control de diabetes y prediabetes con monitoreo de glucosa", "Protocolos de péptidos", "Nutriólogo", "Análisis de comida por foto", "Péptidos incluidos", "Descuentos en el Marketplace"],
+    features: ["Análisis médico", "Nutriólogo", "Análisis de comida por foto", "Control de diabetes y prediabetes con monitoreo de glucosa", "Telemedicina", "Protocolos de péptidos", "Péptidos incluidos", "Descuentos en el Marketplace"],
     cta: "Elegir plan",
     href: "#evaluacion",
     featured: false,
@@ -206,7 +194,7 @@ export const plans = [
     name: "Salud integral",
     description: "Medicina de precisión: genética, especialistas y entrenamiento a tu medida.",
     precioMensual: 4500,
-    features: ["Análisis médico", "Análisis genético", "Telemedicina especializada", "Control de diabetes y prediabetes con monitoreo de glucosa", "Protocolos de péptidos", "Nutriólogo", "Análisis de comida por foto", "Péptidos incluidos", "Entrenador deportivo", "Descuentos en el Marketplace"],
+    features: ["Análisis médico", "Análisis genético", "Nutriólogo", "Análisis de comida por foto", "Entrenador deportivo", "Telemedicina especializada", "Control de diabetes y prediabetes con monitoreo de glucosa", "Protocolos de péptidos", "Péptidos incluidos", "Descuentos en el Marketplace"],
     cta: "Elegir plan",
     href: "#evaluacion",
     featured: true,
@@ -215,69 +203,73 @@ export const plans = [
 
 // TODO: reemplazar por el equipo médico real (nombre, especialidad, cédula).
 export const team = [
-  { initials: "EN", name: "Especialista en Endocrinología", role: "Endocrinología", license: "Cédula prof. 0000000" },
+  { initials: "NC", name: "Especialista en Nutrición Clínica", role: "Nutrición clínica", license: "Cédula prof. 0000000" },
+  { initials: "ML", name: "Especialista en Medicina Preventiva", role: "Prevención y longevidad", license: "Cédula prof. 0000000" },
   { initials: "EN", name: "Especialista en Endocrinología", role: "Endocrinología", license: "Cédula prof. 0000000" },
   { initials: "MI", name: "Especialista en Medicina Interna", role: "Medicina interna", license: "Cédula prof. 0000000" },
-  { initials: "NC", name: "Especialista en Nutrición Clínica", role: "Nutrición clínica", license: "Cédula prof. 0000000" },
 ];
 
 // TODO: reemplazar por testimonios reales y verificables antes de publicar.
 export const testimonials = [
   {
-    initials: "M.T.",
-    quote:
-      "Por primera vez sentí que alguien realmente daba seguimiento a mi proceso. La atención es rápida y muy humana.",
-    detail: "Programa de pérdida de peso",
-  },
-  {
     initials: "G.M.",
     quote:
-      "Aprendí a comer sin culpa. Mi médico ajustó mi tratamiento cada mes y los resultados se notan.",
-    detail: "Control de diabetes",
+      "Aprendí a comer sin culpa. Mi nutrióloga ajustó mi plan cada mes y mis estudios mejoraron.",
+    detail: "Nutrición y prevención",
   },
   {
     initials: "C.R.",
     quote:
-      "La app es preciosa y facilísima. Tener a mi nutrióloga a un mensaje cambió todo.",
-    detail: "Protocolo de longevidad",
+      "Por fin entendí mis análisis de sangre y qué hacer con ellos. Siento que estoy invirtiendo en mis próximos años.",
+    detail: "Programa de longevidad",
+  },
+  {
+    initials: "M.T.",
+    quote:
+      "Por primera vez sentí que alguien realmente daba seguimiento a mi proceso. La atención es rápida y muy humana.",
+    detail: "Control de peso",
   },
 ];
 
 export const benefits = [
   { value: "100%", label: "En línea, desde casa" },
-  { value: "24/7", label: "Soporte médico" },
-  { value: "1:1", label: "Médico asignado" },
+  { value: "1:1", label: "Nutriólogo y médico asignados" },
+  { value: "24/7", label: "Tu plan en la app" },
   { value: "0", label: "Listas de espera" },
 ];
 
 export const faqs = [
   {
-    q: "¿Qué son los péptidos?",
-    a: "Son cadenas cortas de aminoácidos que actúan como mensajeros en el cuerpo. Algunos, como los GLP-1, regulan el apetito y la glucosa; otros apoyan la energía celular y la prevención. En EleviaMD solo se prescriben tras una evaluación médica.",
+    q: "¿Qué es la medicina de longevidad?",
+    a: "Es cuidar hoy los factores que más influyen en cuántos años vives y en cómo los vives: alimentación, músculo, sueño, glucosa, presión y colesterol. Medimos esos valores con tus estudios y te damos un plan para mejorarlos.",
   },
   {
-    q: "¿Qué son los medicamentos GLP-1?",
-    a: "Son péptidos que imitan una hormona natural que regula el apetito y la glucosa. Se prescriben únicamente después de una evaluación médica y bajo supervisión continua.",
+    q: "¿Cómo funciona el plan de nutrición?",
+    a: "Tu nutriólogo arma un menú semanal según tus gustos, tu presupuesto y tus resultados. Desde la app puedes analizar tus comidas con una foto y ver cómo encajan en tu plan. Cada mes revisamos tu avance y lo ajustamos.",
   },
   {
     q: "¿Cómo sé si soy candidato?",
-    a: "Completa la evaluación en línea. Un especialista revisará tu historial y tus laboratorios para determinar el protocolo más seguro y adecuado para ti.",
+    a: "Completa la evaluación en línea. Un especialista revisará tu historial y tus laboratorios para recomendarte el programa más adecuado para ti.",
   },
   {
     q: "¿Necesito ir a una clínica?",
-    a: "No. Todo el proceso es digital: consultas por videollamada, laboratorios cerca de ti y medicamento entregado en tu domicilio.",
+    a: "No. Todo el proceso es digital: consultas por videollamada, laboratorios cerca de ti y seguimiento desde la app.",
   },
   {
-    q: "¿Cuánto tiempo dura el tratamiento?",
-    a: "Depende de tus objetivos y de tu respuesta. La mayoría de los protocolos se planean a 6 meses, con ajustes mensuales.",
+    q: "¿Usan medicamentos o péptidos?",
+    a: "Solo cuando tu especialista lo considera necesario, después de una evaluación médica. Por ejemplo, los GLP-1 pueden apoyar el control de peso o de glucosa. Siempre se prescriben con receta, de farmacia con licencia y con seguimiento.",
+  },
+  {
+    q: "¿Cuánto tiempo dura el programa?",
+    a: "Depende de tus objetivos. La mayoría de los planes se diseñan a 6 meses, con ajustes mensuales; los hábitos que construyes son para toda la vida.",
   },
   {
     q: "¿Puedo cancelar en cualquier momento?",
     a: "Sí. No hay plazos forzosos; puedes pausar o cancelar tu plan desde tu cuenta.",
   },
   {
-    q: "Soy médico, ¿cómo me uno a la red EleviaMD?",
-    a: "Déjanos tus datos en la sección Para médicos. Te presentaremos la metodología, el sistema de gestión para el monitoreo de tus pacientes y el proceso de certificación.",
+    q: "Soy médico o nutriólogo, ¿cómo me uno a la red Lovity?",
+    a: "Déjanos tus datos en la sección Para médicos. Te presentaremos la metodología, el sistema de gestión para el seguimiento de tus pacientes y el proceso de certificación.",
   },
 ];
 

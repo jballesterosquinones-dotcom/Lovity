@@ -18,9 +18,9 @@ const instrumentSerif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "EleviaMD — Protocolos para una vida plena",
+  title: "Lovity — Nutrición y longevidad",
   description:
-    "Solución especializada en control de peso, diabetes y prevención de la salud a través de péptidos. Tratamiento acompañado por médicos vía telemedicina y monitoreo continuo.",
+    "Nutrición personalizada y medicina de longevidad con nutriólogos y médicos por telemedicina: tus estudios explicados, tu plan y seguimiento continuo desde casa.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -2,19 +2,17 @@ import Image from "next/image";
 import { LeadForm } from "@/components/lead-form";
 import { Planes } from "@/components/planes";
 import { SiteHeader } from "@/components/site-header";
-import { Vial } from "@/components/vial";
 import {
   appFeatures,
-  assurances,
   benefits,
+  biomarkers,
   contact,
   doctorBenefits,
   faqs,
   images,
-  peptides,
-  peptideScience,
+  longevityFeatures,
+  nutritionFeatures,
   pillars,
-  qualityTests,
   steps,
   team,
   testimonials,
@@ -60,76 +58,152 @@ function Heading({ eyebrow, title, accent, children, light = false }: { eyebrow:
   );
 }
 
+function FeatureList({ items, light = false }: { items: { title: string; text: string }[]; light?: boolean }) {
+  return (
+    <ol className="mt-12 space-y-8">
+      {items.map((f, i) => (
+        <li key={f.title} className={`grid grid-cols-[3rem_1fr] gap-4 border-t pt-6 ${light ? "border-ivory/15" : "border-line"}`}>
+          <span className={`font-serif text-3xl ${light ? "text-gold-soft" : "text-gold"}`}>{pad(i + 1)}</span>
+          <div>
+            <h3 className="display text-lg">{f.title}</h3>
+            <p className={`mt-2 leading-relaxed ${light ? "text-ivory/65" : "text-taupe"}`}>{f.text}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export default function Home() {
   return (
     <main className="overflow-x-hidden">
       <SiteHeader />
 
-      {/* Portada cinematográfica */}
+      {/* Portada */}
       <section className="relative flex h-[100svh] max-h-[1000px] min-h-[640px] items-end justify-center overflow-hidden bg-espresso text-ivory">
         <Image src={images.hero} alt="Mujer con la piel iluminada por la luz dorada del atardecer" fill priority sizes="100vw" className="photo-grade object-cover object-[50%_30%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-espresso/85 via-espresso/20 to-espresso/10" />
         <div className="relative mx-auto max-w-3xl px-4 pb-20 text-center sm:pb-28">
-          <p className="eyebrow text-gold-soft">Control de peso · Diabetes · Prevención con péptidos</p>
+          <p className="eyebrow text-gold-soft">Nutrición · Longevidad · Medicina preventiva</p>
           <h1 className="display mt-6 text-4xl sm:text-6xl lg:text-7xl">
-            Protocolos para una vida <span className="text-gold-soft">plena</span>
+            Más años de vida, <span className="text-gold-soft">mejor vividos</span>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ivory/85 sm:text-lg">
-            Protocolos con péptidos guiados por médicos a través de telemedicina, con una plataforma que monitorea cada paso
-            de tu tratamiento.
+            Nutrición personalizada y un plan de longevidad basado en tus estudios, con nutriólogos y médicos que te
+            acompañan desde casa.
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            <Button href="#evaluacion" variant="light">Encuentra tu protocolo</Button>
+            <Button href="#evaluacion" variant="light">Haz tu evaluación gratuita</Button>
             <p className="text-sm text-ivory/70">Empieza gratis · planes desde $443 MXN al mes</p>
           </div>
         </div>
       </section>
 
-      {/* Protocolos: frascos sobre fondo burdeos */}
-      <section id="peptidos" className="bg-bordeaux text-ivory">
-        <div className="mx-auto max-w-[1440px] px-4 pt-20 sm:px-10 lg:pt-28">
-          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-            <Heading light eyebrow="Protocolos EleviaMD" title="Un protocolo." accent="No una moda." />
-            <p className="max-w-sm text-sm text-ivory/60">Solo con prescripción médica. Formulados por farmacia con licencia y entregados en empaque discreto.</p>
-          </div>
-        </div>
-        <div className="no-scrollbar mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-16 sm:px-10">
-          {peptides.map((p) => (
-            <article key={p.name} className="flex w-[78vw] max-w-[330px] shrink-0 snap-start flex-col sm:w-[330px]">
-              <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden bg-gradient-to-b from-champagne to-blush">
-                <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-blush to-transparent" />
-                <Vial name={p.name} className="relative h-[72%] w-auto drop-shadow-[0_30px_30px_rgba(31,10,13,0.25)]" />
-              </div>
-              <div className="flex flex-1 flex-col border-x border-b border-ivory/10 p-6">
-                <span className="self-start whitespace-nowrap border border-gold/50 px-2 py-1 text-[0.68rem] uppercase tracking-[0.18em] text-gold-soft">{p.note}</span>
-                <h3 className="display mt-4 text-xl">{p.name}</h3>
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-ivory/65">{p.text}</p>
-                <p className="mt-4 text-xs uppercase tracking-[0.18em] text-ivory/45">{p.form}</p>
-                <div className="mt-6 flex items-center gap-5">
-                  <a href="#evaluacion" className="whitespace-nowrap bg-ivory px-5 py-3 eyebrow text-bordeaux transition hover:bg-champagne">Empezar</a>
-                  <a href="#faq" className="group inline-flex items-center gap-2 whitespace-nowrap eyebrow text-ivory/80 hover:text-ivory">Conocer más <Arrow /></a>
-                </div>
-              </div>
-            </article>
+      {/* Lema */}
+      <section className="overflow-hidden border-b border-line bg-champagne/60 py-6">
+        <div className="flex w-max animate-marquee gap-14 whitespace-nowrap">
+          {[...trustBadges, ...trustBadges].map((b, i) => (
+            <span key={i} className="eyebrow flex items-center gap-14 text-bordeaux">
+              {b}
+              <span className="text-gold">✦</span>
+            </span>
           ))}
         </div>
-        <div className="border-t border-ivory/10">
-          <div className="mx-auto grid max-w-[1440px] grid-cols-2 gap-y-6 px-4 py-8 sm:px-10 lg:grid-cols-4">
-            {assurances.map((a) => (
-              <p key={a} className="flex items-center gap-3 text-sm text-ivory/75">
-                <span className="text-gold">✦</span>
-                {a}
-              </p>
-            ))}
+      </section>
+
+      {/* Nutrición */}
+      <section id="nutricion" className="scroll-mt-20">
+        <div className="mx-auto grid max-w-[1440px] items-center gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
+          <div>
+            <Heading eyebrow="Nutrición de precisión" title="Come rico." accent="Come según tu cuerpo.">
+              Nada de dietas imposibles: un plan que parte de tus gustos y de tus estudios, y que se ajusta contigo cada mes.
+            </Heading>
+            <FeatureList items={nutritionFeatures} />
+            <div className="mt-12">
+              <Button href="#evaluacion">Quiero mi plan de nutrición</Button>
+            </div>
+          </div>
+
+          {/* Ejemplo del análisis de comida por foto */}
+          <div className="flex justify-center">
+            <figure className="w-full max-w-md overflow-hidden bg-ivory shadow-[0_50px_100px_-40px_rgba(31,10,13,0.45)] ring-1 ring-line">
+              <div className="relative aspect-[4/3]">
+                <Image src={images.food} alt="Plato con verduras, granos y proteína" fill sizes="(min-width:1024px) 28rem, 100vw" className="photo-grade object-cover" />
+                <span className="absolute left-4 top-4 bg-ivory/90 px-3 py-1.5 text-[0.68rem] uppercase tracking-[0.18em] text-bordeaux backdrop-blur">Análisis por foto</span>
+              </div>
+              <div className="p-6 sm:p-8">
+                <div className="flex items-baseline justify-between gap-4">
+                  <p className="display text-xl text-espresso">Bowl de salmón y quinoa</p>
+                  <p className="whitespace-nowrap font-serif text-3xl text-bordeaux">520<span className="ml-1 font-sans text-sm text-taupe">kcal</span></p>
+                </div>
+                <dl className="mt-6 grid grid-cols-4 gap-2 text-center">
+                  {[["Proteína", "34 g"], ["Carbos", "48 g"], ["Grasa", "19 g"], ["Fibra", "9 g"]].map(([k, v]) => (
+                    <div key={k} className="bg-champagne/70 px-2 py-3">
+                      <dt className="text-[0.62rem] uppercase tracking-widest text-taupe">{k}</dt>
+                      <dd className="mt-1 text-base text-espresso">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-6 border-l-2 border-gold pl-4 text-sm leading-relaxed text-taupe">
+                  Buena fuente de omega-3 y proteína. Para tu meta de glucosa, acompáñalo con más verduras verdes.
+                </p>
+              </div>
+              <figcaption className="border-t border-line px-6 py-3 text-xs text-taupe sm:px-8">Ejemplo ilustrativo de la app</figcaption>
+            </figure>
           </div>
         </div>
       </section>
 
-      {/* Tratamientos */}
-      <section id="tratamientos" className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
-        <Heading eyebrow="Tratamientos" title="Salud de precisión," accent="a tu medida.">
-          Una solución especializada en control de peso y diabetes, y en el cuidado y la prevención de la salud a través de
-          péptidos.
+      {/* Longevidad */}
+      <section id="longevidad" className="scroll-mt-20 bg-bordeaux text-ivory">
+        <div className="mx-auto grid max-w-[1440px] items-center gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
+          {/* Ejemplo del reporte de longevidad */}
+          <div className="order-last flex justify-center lg:order-first">
+            <figure className="w-full max-w-md border border-ivory/15 bg-espresso/40 p-6 backdrop-blur sm:p-10">
+              <p className="eyebrow text-gold-soft">Tu esperanza de vida</p>
+              <div className="mt-6 grid grid-cols-2 gap-6">
+                <div>
+                  <p className="font-serif text-6xl">84</p>
+                  <p className="mt-1 text-sm text-ivory/60">años estimados</p>
+                </div>
+                <div>
+                  <p className="font-serif text-6xl text-gold-soft">71</p>
+                  <p className="mt-1 text-sm text-ivory/60">con buena salud</p>
+                </div>
+              </div>
+              <div className="mt-8">
+                <div className="flex justify-between text-xs text-ivory/60">
+                  <span>Hoy</span>
+                  <span className="text-gold-soft">+3.5 años saludables con tu plan</span>
+                </div>
+                <div className="mt-2 h-2 bg-ivory/10">
+                  <div className="h-full w-[72%] bg-gradient-to-r from-gold to-gold-soft" />
+                </div>
+              </div>
+              <ul className="mt-8 flex flex-wrap gap-2">
+                {biomarkers.map((b) => (
+                  <li key={b} className="border border-ivory/20 px-3 py-1.5 text-xs text-ivory/80">{b}</li>
+                ))}
+              </ul>
+              <figcaption className="mt-8 border-t border-ivory/10 pt-4 text-xs text-ivory/45">Ejemplo ilustrativo. Tus cifras dependen de tus datos y estudios.</figcaption>
+            </figure>
+          </div>
+          <div>
+            <Heading light eyebrow="Medicina de longevidad" title="Tu salud de mañana" accent="se decide hoy.">
+              Medimos lo que más influye en cuántos años vives y en cómo los vives, y te decimos qué hacer primero.
+            </Heading>
+            <FeatureList light items={longevityFeatures} />
+            <div className="mt-12">
+              <Button href="#evaluacion" variant="light">Conoce tu esperanza de vida</Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Programas */}
+      <section id="programas" className="mx-auto max-w-[1440px] scroll-mt-20 px-4 py-24 sm:px-10 lg:py-32">
+        <Heading eyebrow="Programas" title="Salud de precisión," accent="a tu medida.">
+          Elige por dónde empezar. Todos los programas parten de tu alimentación, tus estudios y tus hábitos.
         </Heading>
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {treatments.map((t) => (
@@ -142,14 +216,37 @@ export default function Home() {
                 <p className="mt-3 max-h-0 overflow-hidden text-sm leading-relaxed text-ivory/80 opacity-0 transition-all duration-500 group-hover:max-h-40 group-hover:opacity-100">
                   {t.description}
                 </p>
-                <span className="mt-4 inline-flex items-center gap-2 eyebrow">Ver protocolo <Arrow /></span>
+                <span className="mt-4 inline-flex items-center gap-2 eyebrow">Empezar <Arrow /></span>
               </div>
             </a>
           ))}
         </div>
       </section>
 
-      {/* Cómo funciona: foto a todo lo ancho con tarjeta burdeos */}
+      {/* Método integral */}
+      <section className="bg-champagne/50">
+        <div className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
+          <Heading eyebrow="Método integral" title="Cinco pilares," accent="un solo propósito.">
+            Un plan que entiende tu cuerpo completo, no solo la báscula.
+          </Heading>
+          <ol className="mt-16 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-5">
+            {pillars.map((p, i) => (
+              <li key={p.title} className="bg-ivory p-8">
+                <span className="font-serif text-5xl text-gold">{pad(i + 1)}</span>
+                <h3 className="display mt-10 text-base">{p.title}</h3>
+                <p className="mt-3 text-sm leading-relaxed text-taupe">{p.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-10 max-w-3xl text-sm leading-relaxed text-taupe">
+            Los medicamentos y péptidos, como los GLP-1 para el control de peso o de glucosa, son un apoyo y no el centro
+            del plan: solo se prescriben tras una evaluación médica, con receta, de farmacia con licencia sanitaria y con
+            seguimiento.
+          </p>
+        </div>
+      </section>
+
+      {/* Cómo funciona */}
       <section id="como-funciona" className="relative overflow-hidden bg-espresso text-ivory">
         <Image src={images.method} alt="Mujer practicando yoga frente al mar al atardecer" fill sizes="100vw" className="photo-grade object-cover opacity-80" />
         <div className="absolute inset-0 bg-gradient-to-r from-espresso/80 via-espresso/30 to-transparent" />
@@ -174,73 +271,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Lema */}
-      <section className="overflow-hidden border-b border-line bg-champagne/60 py-6">
-        <div className="flex w-max animate-marquee gap-14 whitespace-nowrap">
-          {[...trustBadges, ...trustBadges].map((b, i) => (
-            <span key={i} className="eyebrow flex items-center gap-14 text-bordeaux">
-              {b}
-              <span className="text-gold">✦</span>
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* Ciencia + calidad */}
-      <section className="mx-auto grid max-w-[1440px] gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
-        <div>
-          <Heading eyebrow="La ciencia de los péptidos" title="La tendencia global en salud," accent="hecha a tu medida." />
-          <div className="mt-12 space-y-10">
-            {peptideScience.map((s, i) => (
-              <div key={s.title} className="grid grid-cols-[3.5rem_1fr] gap-4 border-t border-line pt-8">
-                <span className="font-serif text-3xl text-gold">{pad(i + 1)}</span>
-                <div>
-                  <h3 className="display text-lg">{s.title}</h3>
-                  <p className="mt-2 leading-relaxed text-taupe">{s.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="relative flex min-h-[520px] flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-champagne via-blush to-gold-soft">
-          <p className="display absolute top-10 text-2xl text-bordeaux">Calidad verificada</p>
-          <Vial name="NAD+" className="h-72 w-auto drop-shadow-[0_40px_40px_rgba(31,10,13,0.3)]" />
-          <div className="absolute inset-x-6 bottom-8 grid grid-cols-2 gap-3 sm:inset-x-10">
-            {qualityTests.map((q) => (
-              <span key={q} className="flex items-center gap-3 bg-ivory/80 px-4 py-3 eyebrow text-bordeaux backdrop-blur">
-                <span className="text-gold">+</span>
-                {q}
-              </span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Método integral */}
-      <section className="bg-champagne/50">
-        <div className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
-          <Heading eyebrow="Método integral" title="Cinco pilares," accent="un solo propósito.">
-            Un tratamiento que entiende tu cuerpo completo, no solo la báscula.
-          </Heading>
-          <ol className="mt-16 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-5">
-            {pillars.map((p, i) => (
-              <li key={p.title} className="bg-ivory p-8">
-                <span className="font-serif text-5xl text-gold">{pad(i + 1)}</span>
-                <h3 className="display mt-10 text-base">{p.title}</h3>
-                <p className="mt-3 text-sm leading-relaxed text-taupe">{p.text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       {/* Consulta / telemedicina */}
       <section className="grid bg-bordeaux text-ivory lg:grid-cols-2">
         <div className="flex flex-col justify-center px-4 py-20 sm:px-10 lg:px-20">
           <p className="eyebrow text-gold-soft">Telemedicina</p>
           <h2 className="display mt-5 text-3xl sm:text-5xl">¿No sabes por dónde empezar?</h2>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-ivory/70">
-            Agenda una videoconsulta con un especialista de la red EleviaMD y construye tu protocolo personalizado desde casa.
+            Agenda una videoconsulta con un especialista de la red Lovity y construye tu plan de nutrición y longevidad
+            desde casa.
           </p>
           <p className="mt-10 font-serif text-5xl">$0<span className="ml-3 font-sans text-sm text-ivory/60">primera evaluación</span></p>
           <div className="mt-10 flex flex-wrap gap-4">
@@ -257,7 +295,7 @@ export default function Home() {
       <section className="bg-espresso text-ivory">
         <div className="mx-auto grid max-w-[1440px] items-center gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
           <div>
-            <Heading light eyebrow="La plataforma EleviaMD" title="Tu tratamiento," accent="en la palma de tu mano." />
+            <Heading light eyebrow="La app Lovity" title="Tu plan," accent="en la palma de tu mano." />
             <div className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2">
               {appFeatures.map((f) => (
                 <div key={f.title} className="border-t border-ivory/15 pt-5">
@@ -281,7 +319,7 @@ export default function Home() {
                   <path d="M0 10 C40 14, 60 30, 90 36 S150 58, 220 66 V80 H0Z" fill="#c8a165" opacity="0.15" />
                 </svg>
                 <div className="mt-6 grid grid-cols-2 gap-3">
-                  {[["Grasa", "28.6%"], ["Glucosa", "96"], ["NAD+", "Día 12"], ["Próxima dosis", "Jue"]].map(([k, v]) => (
+                  {[["Grasa", "28.6%"], ["Glucosa", "96"], ["Proteína hoy", "82 g"], ["Sueño", "7 h 20"]].map(([k, v]) => (
                     <div key={k} className="bg-champagne/70 p-3">
                       <p className="text-[0.68rem] uppercase tracking-widest text-taupe">{k}</p>
                       <p className="mt-1 text-lg">{v}</p>
@@ -289,8 +327,8 @@ export default function Home() {
                   ))}
                 </div>
                 <div className="mt-5 bg-bordeaux p-4 text-ivory">
-                  <p className="text-[0.68rem] uppercase tracking-widest text-gold-soft">Mensaje de tu médico</p>
-                  <p className="mt-1 text-sm">Excelente semana. Mantengamos la dosis actual.</p>
+                  <p className="text-[0.68rem] uppercase tracking-widest text-gold-soft">Mensaje de tu nutrióloga</p>
+                  <p className="mt-1 text-sm">Excelente semana. Subamos un poco la proteína en la cena.</p>
                 </div>
               </div>
             </div>
@@ -299,9 +337,9 @@ export default function Home() {
       </section>
 
       {/* Planes */}
-      <section id="planes" className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
+      <section id="planes" className="mx-auto max-w-[1440px] scroll-mt-20 px-4 py-24 sm:px-10 lg:py-32">
         <Heading eyebrow="Membresía" title="Planes y" accent="precios.">
-          Empieza gratis y elige el acompañamiento médico que necesitas. Entre más largo tu plan, menor tu precio mensual.
+          Empieza gratis y elige el acompañamiento que necesitas. Entre más largo tu plan, menor tu precio mensual.
         </Heading>
         <Planes />
       </section>
@@ -337,7 +375,8 @@ export default function Home() {
       {/* Equipo médico */}
       <section id="equipo" className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
         <Heading eyebrow="Consejo médico y científico" title="Especialistas que" accent="te conocen por tu nombre.">
-          Endocrinólogos, internistas y nutriólogos certificados, con cédula profesional verificable.
+          Nutriólogos clínicos, especialistas en prevención, endocrinólogos e internistas certificados, con cédula
+          profesional verificable.
         </Heading>
         <div className="mt-16 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {team.map((m, i) => (
@@ -352,12 +391,12 @@ export default function Home() {
       </section>
 
       {/* Red de médicos (B2B) */}
-      <section id="medicos" className="bg-espresso text-ivory">
+      <section id="medicos" className="scroll-mt-20 bg-espresso text-ivory">
         <div className="mx-auto grid max-w-[1440px] gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
           <div>
-            <Heading light eyebrow="Para médicos" title="Únete a la red" accent="EleviaMD.">
-              Buscamos médicos que quieran adoptar nuestra metodología de tratamiento con péptidos y usar nuestro sistema de
-              gestión para el monitoreo de salud de sus pacientes.
+            <Heading light eyebrow="Para médicos y nutriólogos" title="Únete a la red" accent="Lovity.">
+              Buscamos médicos y nutriólogos que quieran adoptar nuestra metodología de nutrición clínica y longevidad, y usar
+              nuestro sistema de gestión para el seguimiento de sus pacientes.
             </Heading>
             <div className="mt-12 grid gap-x-10 gap-y-8 sm:grid-cols-2">
               {doctorBenefits.map((b) => (
@@ -398,7 +437,7 @@ export default function Home() {
       </section>
 
       {/* Evaluación (Supabase) */}
-      <section id="evaluacion" className="relative overflow-hidden bg-bordeaux text-ivory">
+      <section id="evaluacion" className="relative scroll-mt-20 overflow-hidden bg-bordeaux text-ivory">
         <Image src={images.ritual} alt="" fill sizes="100vw" className="photo-grade object-cover opacity-25" />
         <div className="absolute inset-0 bg-gradient-to-r from-bordeaux via-bordeaux/90 to-bordeaux/60" />
         <div className="relative mx-auto grid max-w-[1440px] gap-16 px-4 py-24 sm:px-10 lg:grid-cols-2 lg:py-32">
@@ -422,15 +461,15 @@ export default function Home() {
             <div className="lg:col-span-2">
               <Image src={logoLight} alt="Lovity" className="h-16 w-auto" />
               <p className="mt-6 max-w-sm text-sm leading-relaxed">
-                Solución especializada en control de peso, diabetes y prevención de la salud a través de péptidos. La marca
-                aspiracional del bienestar.
+                Nutrición, longevidad y medicina preventiva guiadas por especialistas, desde casa. Más años de vida, mejor
+                vividos.
               </p>
               <p className="mt-6 text-sm">{contact.phone} · {contact.email}</p>
               <p className="mt-1 text-sm">{contact.hours}</p>
             </div>
             {[
-              ["Tratamientos", treatments.map((t) => t.name)],
-              ["Protocolos", peptides.map((p) => p.name)],
+              ["Programas", treatments.map((t) => t.name)],
+              ["Herramientas", ["Análisis de comida por foto", "Menú semanal", "Tus estudios explicados", "Esperanza de vida", "Composición corporal"]],
               ["Compañía", ["Quiénes somos", "Equipo médico", "Red de médicos", "Blog", ...contact.cities.map((c) => `Clínica digital ${c}`)]],
             ].map(([title, items]) => (
               <div key={title as string}>
@@ -447,7 +486,7 @@ export default function Home() {
           </div>
           <div className="mt-16 flex flex-col gap-6 border-t border-ivory/10 pt-8 text-xs leading-relaxed text-ivory/45 lg:flex-row lg:justify-between">
             <p className="max-w-3xl">
-              EleviaMD no es un servicio de emergencias. Si tienes una emergencia médica llama al 911. Los resultados varían de
+              Lovity no es un servicio de emergencias. Si tienes una emergencia médica llama al 911. Los resultados varían de
               persona a persona. Los medicamentos se dispensan únicamente con receta médica.
             </p>
             <div className="flex flex-wrap gap-6">
@@ -456,7 +495,7 @@ export default function Home() {
               <a href="#">Avisos COFEPRIS</a>
             </div>
           </div>
-          <p className="mt-8 text-xs text-ivory/35">© 2026 EleviaMD. Todos los derechos reservados.</p>
+          <p className="mt-8 text-xs text-ivory/35">© 2026 Lovity. Todos los derechos reservados.</p>
         </div>
       </footer>
 

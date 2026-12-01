@@ -25,7 +25,7 @@ export function SiteHeader() {
       }`}
     >
       <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-10">
-        <a href="#" aria-label="EleviaMD inicio" className="shrink-0">
+        <a href="#" aria-label="Lovity inicio" className="shrink-0">
           <Image src={solid ? logoDark : logoLight} alt="Lovity" priority className="h-8 w-auto sm:h-10" />
         </a>
         <nav className="hidden gap-6 whitespace-nowrap xl:flex 2xl:gap-9">

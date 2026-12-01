@@ -79,4 +79,4 @@ export async function darDeAltaMedico(alta: { correo: string; nombre: string; es
 }
 
 export const ETIQUETA_ESTADO: Record<EstadoSolicitud, string> = { nuevo: "Nueva", contactado: "Contactada", aprobado: "Aprobada", descartado: "Descartada" };
-export const ETIQUETA_TRATAMIENTO: Record<string, string> = { peso: "Control de peso", diabetes: "Diabetes tipo 2", longevidad: "Longevidad celular", prevencion: "Prevención y vitalidad" };
+export const ETIQUETA_TRATAMIENTO: Record<string, string> = { peso: "Control de peso", diabetes: "Diabetes y prediabetes", longevidad: "Longevidad", prevencion: "Nutrición y prevención" };

@@ -12,7 +12,7 @@ import logoLight from "../../public/logo-light.png";
 export function LogoPublico({ claro = true }: { claro?: boolean }) {
   return (
     <Link href="/" className="flex items-center" aria-label={`${APP_NAME}: inicio`}>
-      <Image src={claro ? logoLight : logoDark} alt={APP_NAME} priority className="h-7 w-auto" />
+      <Image src={claro ? logoLight : logoDark} alt={APP_NAME} priority className="h-9 w-auto" />
     </Link>
   );
 }

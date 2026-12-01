@@ -54,7 +54,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground md:flex print:!hidden">
         <Link href="/medico" className="px-3" aria-label="Portal médico EleviaMD">
-          <Image src={logoLight} alt="EleviaMD" priority className="h-6 w-auto" />
+          <Image src={logoLight} alt="Lovity" priority className="h-8 w-auto" />
         </Link>
         <p className="mt-2 px-3 text-[11px] font-semibold tracking-[0.2em] text-sidebar-accent uppercase">Portal médico</p>
         <nav className="mt-10 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label="Portal médico">
@@ -97,7 +97,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-sidebar px-5 py-3.5 md:hidden print:hidden">
         <Link href="/medico" className="shrink-0" aria-label="Portal médico EleviaMD">
-          <Image src={logoLight} alt="EleviaMD" priority className="h-5 w-auto" />
+          <Image src={logoLight} alt="Lovity" priority className="h-6 w-auto" />
         </Link>
         <nav className="ml-auto flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Portal médico">
           {NAV.map(({ href, label, icon: Icon }) => (

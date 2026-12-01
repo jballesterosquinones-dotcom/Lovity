@@ -43,7 +43,7 @@ export default function ConsultaPage() {
         <Link href={regreso} className="flex items-center gap-2 text-sm hover:text-white">
           <ArrowLeft className="size-4" aria-hidden /> Salir
         </Link>
-        <Image src={logoLight} alt="EleviaMD" className="h-5 w-auto" />
+        <Image src={logoLight} alt="Lovity" className="h-6 w-auto" />
         {info && (
           <p className="ml-auto text-sm first-letter:uppercase">
             {fechaMx(info.inicio)} · {horaMx(info.inicio)}

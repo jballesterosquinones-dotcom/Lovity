@@ -21,7 +21,7 @@ function isActive(pathname: string, href: string) {
 function Logo() {
   return (
     <Link href="/inicio" className="flex items-center" aria-label={`${APP_NAME}: inicio`}>
-      <Image src={logoLight} alt={APP_NAME} priority className="h-6 w-auto" />
+      <Image src={logoLight} alt={APP_NAME} priority className="h-8 w-auto" />
     </Link>
   );
 }

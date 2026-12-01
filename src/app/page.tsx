@@ -22,6 +22,7 @@ import {
   trustBadges,
 } from "@/content/site";
 import logoLight from "../../public/logo-light.png";
+import logoDark from "../../public/logo-dark.png";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -270,7 +271,7 @@ export default function Home() {
             <div className="w-[290px] rounded-[2.75rem] border border-gold/30 bg-black p-3 shadow-[0_50px_100px_-30px_rgba(200,161,101,0.35)]">
               <div className="rounded-[2.2rem] bg-ivory p-6 text-espresso">
                 <div className="flex items-center justify-between">
-                  <span className="font-serif text-xl text-bordeaux">Elevia<span className="text-sm text-gold">MD</span></span>
+                  <Image src={logoDark} alt="Lovity" className="h-8 w-auto" />
                   <span className="h-8 w-8 rounded-full bg-champagne" />
                 </div>
                 <p className="mt-8 eyebrow text-taupe">Tu progreso · 6 meses</p>
@@ -419,7 +420,7 @@ export default function Home() {
         <div className="mx-auto max-w-[1440px] px-4 py-20 sm:px-10">
           <div className="grid gap-12 lg:grid-cols-5">
             <div className="lg:col-span-2">
-              <Image src={logoLight} alt="EleviaMD" className="h-12 w-auto" />
+              <Image src={logoLight} alt="Lovity" className="h-16 w-auto" />
               <p className="mt-6 max-w-sm text-sm leading-relaxed">
                 Solución especializada en control de peso, diabetes y prevención de la salud a través de péptidos. La marca
                 aspiracional del bienestar.

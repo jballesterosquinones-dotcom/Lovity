@@ -82,7 +82,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground md:flex">
         <Link href={inicioDeRol(rol.equipo)} className="px-3" aria-label="Gestión EleviaMD">
-          <Image src={logoLight} alt="EleviaMD" priority className="h-6 w-auto" />
+          <Image src={logoLight} alt="Lovity" priority className="h-8 w-auto" />
         </Link>
         <p className="mt-2 px-3 text-[11px] font-semibold tracking-[0.2em] text-sidebar-accent uppercase">Gestión</p>
         <nav className="mt-8 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" aria-label="Gestión">
@@ -124,7 +124,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-sidebar px-5 py-3.5 md:hidden">
         <Link href={inicioDeRol(rol.equipo)} className="shrink-0" aria-label="Gestión EleviaMD">
-          <Image src={logoLight} alt="EleviaMD" priority className="h-5 w-auto" />
+          <Image src={logoLight} alt="Lovity" priority className="h-6 w-auto" />
         </Link>
         {/* Los módulos se desplazan de lado; cerrar sesión queda siempre fijo a la derecha. */}
         <nav className="ml-auto flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Gestión">

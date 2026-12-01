@@ -1,5 +1,5 @@
 // Nombre de la marca tal como aparece en los textos.
-export const APP_NAME = "EleviaMD";
+export const APP_NAME = "Lovity";
 
 /** Party responsible for personal data (privacy notice). TODO: fill in the legal name, address and contact before public launch. */
 export const RESPONSABLE = {

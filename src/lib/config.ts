@@ -1,11 +1,11 @@
 // Nombre de la marca tal como aparece en los textos.
 export const APP_NAME = "Lovity";
 
-/** Party responsible for personal data (privacy notice). TODO: fill in the legal name, address and contact before public launch. */
+/** Party responsible for personal data (privacy notice). TODO: fill in the legal name before public launch. */
 export const RESPONSABLE = {
-  nombre: "EleviaMD (razón social por definir)",
-  domicilio: "(domicilio por definir)",
-  correo: "(correo de privacidad por definir)",
+  nombre: "Lovity (razón social por definir)",
+  domicilio: "Callejón de las Magnolias 2673, Ciudad Bugambilias, Zapopan, Jalisco",
+  correo: "primercontacto@lovity.com",
 };
 
 export const DISCLAIMER =

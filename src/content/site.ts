@@ -283,11 +283,17 @@ export const faqs = [
   },
 ];
 
-// TODO: datos de contacto y legales reales.
+const DOMICILIO = "Callejón de las Magnolias 2673, Ciudad Bugambilias, Zapopan, Jalisco";
+
 export const contact = {
-  whatsapp: "https://wa.me/520000000000",
-  phone: "33 0000 0000",
-  email: "hola@eleviamd.com",
+  whatsapp: "https://wa.me/523345773846",
+  phone: "33 4577 3846",
+  phoneHref: "tel:+523345773846",
+  email: "primercontacto@lovity.com",
+  address: DOMICILIO,
+  addressLines: ["Callejón de las Magnolias 2673", "Ciudad Bugambilias", "Zapopan, Jalisco"],
+  mapEmbed: `https://www.google.com/maps?q=${encodeURIComponent(DOMICILIO)}&output=embed`,
+  mapLink: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(DOMICILIO)}`,
   hours: "Lunes a viernes 8:00–19:00 · Sábado 9:00–15:00",
   cities: ["Guadalajara", "Ciudad de México", "Monterrey"],
 };

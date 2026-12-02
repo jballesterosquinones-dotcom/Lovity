@@ -528,6 +528,56 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Contacto y ubicación */}
+      <section id="contacto" className="scroll-mt-20 bg-ivory">
+        <div className="mx-auto grid max-w-[1440px] gap-12 px-4 py-24 sm:px-10 lg:grid-cols-[1fr_1.4fr] lg:py-32">
+          <div>
+            <Heading eyebrow="Contacto" title="Estamos" accent="cerca de ti.">
+              Escríbenos, llámanos o visítanos. Te ayudamos a elegir el programa ideal para ti.
+            </Heading>
+            <dl className="mt-12 space-y-8">
+              <div className="border-t border-line pt-6">
+                <dt className="eyebrow text-gold">Dirección</dt>
+                <dd className="mt-3 text-lg leading-relaxed text-espresso">
+                  {contact.addressLines.map((l) => (
+                    <span key={l} className="block">{l}</span>
+                  ))}
+                </dd>
+                <a href={contact.mapLink} target="_blank" rel="noopener noreferrer" className="group mt-3 inline-flex items-center gap-2 eyebrow text-bordeaux">
+                  Cómo llegar <Arrow />
+                </a>
+              </div>
+              <div className="border-t border-line pt-6">
+                <dt className="eyebrow text-gold">Teléfono</dt>
+                <dd className="mt-3 text-lg">
+                  <a href={contact.phoneHref} className="text-espresso transition hover:text-bordeaux">{contact.phone}</a>
+                </dd>
+              </div>
+              <div className="border-t border-line pt-6">
+                <dt className="eyebrow text-gold">Correo</dt>
+                <dd className="mt-3 text-lg">
+                  <a href={`mailto:${contact.email}`} className="break-all text-espresso transition hover:text-bordeaux">{contact.email}</a>
+                </dd>
+              </div>
+              <div className="border-t border-line pt-6">
+                <dt className="eyebrow text-gold">Horario</dt>
+                <dd className="mt-3 text-taupe">{contact.hours}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="relative min-h-[360px] overflow-hidden border border-line bg-champagne lg:min-h-full">
+            <iframe
+              title={`Mapa: ${contact.address}`}
+              src={contact.mapEmbed}
+              className="absolute inset-0 h-full w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      </section>
+
       {/* Footer */}
       <footer className="bg-espresso text-ivory/65">
         <div className="mx-auto max-w-[1440px] px-4 py-20 sm:px-10">
@@ -538,7 +588,13 @@ export default function Home() {
                 Nutrición, longevidad y medicina preventiva guiadas por especialistas, desde casa. Más años de vida, mejor
                 vividos.
               </p>
-              <p className="mt-6 text-sm">{contact.phone} · {contact.email}</p>
+              <p className="mt-6 text-sm">
+                <a href={contact.mapLink} target="_blank" rel="noopener noreferrer" className="transition hover:text-ivory">{contact.address}</a>
+              </p>
+              <p className="mt-1 text-sm">
+                <a href={contact.phoneHref} className="transition hover:text-ivory">{contact.phone}</a> ·{" "}
+                <a href={`mailto:${contact.email}`} className="transition hover:text-ivory">{contact.email}</a>
+              </p>
               <p className="mt-1 text-sm">{contact.hours}</p>
             </div>
             {[

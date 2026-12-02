@@ -89,7 +89,23 @@ export const longevityFeatures = [
   { title: "Un plan ordenado por impacto", text: "Acciones concretas, empezando por las que más años saludables te suman." },
 ];
 
-export const biomarkers = ["Glucosa", "HbA1c", "Colesterol LDL", "Triglicéridos", "Vitamina D", "Masa muscular", "Presión arterial", "Sueño"];
+export const biomarkers = ["Genética", "Glucosa", "HbA1c", "Colesterol LDL", "Triglicéridos", "Vitamina D", "Masa muscular", "Presión arterial", "Sueño"];
+
+/** Análisis genético (incluido en el plan Salud integral). */
+export const geneticReveals = [
+  { title: "Tu metabolismo", text: "Cómo procesas los carbohidratos y las grasas, y qué tipo de alimentación te funciona mejor." },
+  { title: "Tus nutrientes", text: "Si tu cuerpo tiende a necesitar más vitamina D, B12, folato u omega-3." },
+  { title: "Tus sensibilidades", text: "Cómo toleras la cafeína, la lactosa, la sal o el alcohol." },
+  { title: "Tus riesgos a prevenir", text: "Predisposición a diabetes tipo 2, colesterol alto o enfermedad del corazón, para vigilarlos antes de que aparezcan." },
+  { title: "Tu respuesta al ejercicio", text: "Si respondes mejor a la fuerza o a la resistencia, y cómo cuidar tu recuperación." },
+  { title: "Tu descanso", text: "Tendencias de tu reloj biológico que influyen en tu sueño y tu energía." },
+];
+
+export const geneticSteps = [
+  { title: "Toma de muestra", text: "Una muestra sencilla y sin dolor. Tu especialista te indica cómo y dónde tomarla." },
+  { title: "Análisis en laboratorio", text: "Un laboratorio especializado lee las variantes de tus genes relacionadas con tu salud." },
+  { title: "Tu plan, a la medida de tu ADN", text: "Tu especialista te explica los resultados y ajusta tu nutrición, tu ejercicio y tus estudios preventivos." },
+];
 
 export const doctorBenefits = [
   {
@@ -232,6 +248,10 @@ export const faqs = [
   {
     q: "¿Qué es la medicina de longevidad?",
     a: "Es cuidar hoy los factores que más influyen en cuántos años vives y en cómo los vives: alimentación, músculo, sueño, glucosa, presión y colesterol. Medimos esos valores con tus estudios y te damos un plan para mejorarlos.",
+  },
+  {
+    q: "¿Qué es un análisis genético y para qué sirve?",
+    a: "Es un estudio de laboratorio que lee partes de tu ADN relacionadas con tu metabolismo, tus nutrientes, tu respuesta al ejercicio y tu predisposición a algunas enfermedades. No es un diagnóstico: muestra tendencias. Sirve para prevenir a tiempo y elegir los hábitos que mejor le funcionan a tu cuerpo. Se hace una sola vez en la vida y está incluido en el plan Salud integral.",
   },
   {
     q: "¿Cómo funciona el plan de nutrición?",

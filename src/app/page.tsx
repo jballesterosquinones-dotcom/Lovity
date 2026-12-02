@@ -9,6 +9,8 @@ import {
   contact,
   doctorBenefits,
   faqs,
+  geneticReveals,
+  geneticSteps,
   images,
   longevityFeatures,
   nutritionFeatures,
@@ -193,8 +195,80 @@ export default function Home() {
               Medimos lo que más influye en cuántos años vives y en cómo los vives, y te decimos qué hacer primero.
             </Heading>
             <FeatureList light items={longevityFeatures} />
-            <div className="mt-12">
+            <div className="mt-12 flex flex-wrap gap-4">
               <Button href="#evaluacion" variant="light">Conoce tu esperanza de vida</Button>
+              <Button href="#genetica" variant="outline">Tu análisis genético</Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Análisis genético (parte de Longevidad) */}
+      <section id="genetica" className="scroll-mt-20 bg-champagne/50">
+        <div className="mx-auto max-w-[1440px] px-4 py-24 sm:px-10 lg:py-32">
+          <div className="grid gap-16 lg:grid-cols-[1.1fr_1fr] lg:items-end">
+            <Heading eyebrow="Análisis genético" title="Tus genes no son tu destino," accent="pero sí tu mejor pista.">
+              Muchas enfermedades crónicas empiezan años antes de dar síntomas. Conocer tu predisposición genética te
+              permite prevenir a tiempo y elegir los hábitos que mejor le funcionan a tu cuerpo.
+            </Heading>
+            <div className="border-l-2 border-gold bg-ivory p-8">
+              <p className="eyebrow text-gold">¿Qué es un análisis genético?</p>
+              <p className="mt-4 leading-relaxed text-espresso">
+                Tu ADN es el manual de instrucciones de tu cuerpo. Un análisis genético lee las partes de ese manual
+                relacionadas con tu metabolismo, tu nutrición, tu respuesta al ejercicio y tu riesgo de algunas
+                enfermedades.
+              </p>
+              <p className="mt-4 text-sm leading-relaxed text-taupe">
+                No es un diagnóstico: muestra tendencias. Tus hábitos siguen decidiendo gran parte del resultado, y por eso
+                saberlo a tiempo hace la diferencia. Se hace una sola vez en la vida.
+              </p>
+            </div>
+          </div>
+
+          <h3 className="display mt-20 text-2xl sm:text-3xl">Lo que puede revelar de ti</h3>
+          <ul className="mt-10 grid gap-px bg-line sm:grid-cols-2 lg:grid-cols-3">
+            {geneticReveals.map((g) => (
+              <li key={g.title} className="bg-ivory p-8">
+                <span className="text-gold" aria-hidden>✦</span>
+                <h4 className="display mt-4 text-base">{g.title}</h4>
+                <p className="mt-3 text-sm leading-relaxed text-taupe">{g.text}</p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-20 grid gap-16 lg:grid-cols-[1fr_1.2fr]">
+            <div>
+              <h3 className="display text-2xl sm:text-3xl">Cómo funciona</h3>
+              <ol className="mt-10 space-y-8">
+                {geneticSteps.map((s, i) => (
+                  <li key={s.title} className="grid grid-cols-[3rem_1fr] gap-4 border-t border-line pt-6">
+                    <span className="font-serif text-3xl text-gold">{pad(i + 1)}</span>
+                    <div>
+                      <h4 className="display text-lg">{s.title}</h4>
+                      <p className="mt-2 leading-relaxed text-taupe">{s.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="flex flex-col justify-between bg-bordeaux p-8 text-ivory sm:p-12">
+              <div>
+                <p className="eyebrow text-gold-soft">Prevenir a tiempo</p>
+                <p className="display mt-5 text-2xl leading-snug sm:text-3xl">
+                  Saber hoy lo que tu cuerpo podría enfrentar mañana te da años para cambiar el resultado.
+                </p>
+                <p className="mt-6 leading-relaxed text-ivory/70">
+                  Con tu análisis genético, tu nutriólogo y tu médico dejan de adivinar: ajustan tu alimentación, tu
+                  ejercicio y la frecuencia de tus estudios según lo que dice tu ADN.
+                </p>
+              </div>
+              <div className="mt-10">
+                <p className="text-sm text-gold-soft">Incluido en el plan Salud integral</p>
+                <div className="mt-5 flex flex-wrap gap-4">
+                  <Button href="#evaluacion" variant="light">Quiero mi análisis genético</Button>
+                  <Button href="#planes" variant="outline">Ver planes</Button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Crown } from "lucide-react";
-import { Planes } from "@/components/planes";
+import { Crown, Lock } from "lucide-react";
+import { Planes, precioPlan } from "@/components/planes";
+import { plans } from "@/content/site";
 import { Badge, Boton, Card, Cargando, PageHeader, SeccionTitulo } from "@/components/kit";
 import { contratarMembresia, ES_BETA, miPlan, misSuscripciones, pesos, volverAFreemium, type MiPlan, type Suscripcion } from "@/lib/tienda";
 
@@ -26,6 +27,21 @@ function Contenido() {
   const [error, setError] = useState<string | null>(params.get("pago") === "fallido" ? "El pago no se completó. Puedes intentarlo de nuevo." : null);
   const [cargando, setCargando] = useState(false);
   const mesesInicial = Number(params.get("meses")) || 3;
+  // Plan elegido en la página de inicio (o al registrarse): se confirma y se paga con un clic.
+  const elegido = plans.find((p) => p.id === params.get("plan") && p.precioMensual > 0);
+  const mesesElegidos = [3, 6, 12].includes(mesesInicial) ? mesesInicial : 3;
+
+  async function contratar(p: string, meses: number) {
+    setError(null);
+    setCargando(true);
+    try {
+      const { pago } = await contratarMembresia(p, meses);
+      window.location.assign(pago);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo iniciar la contratación.");
+      setCargando(false);
+    }
+  }
 
   useEffect(() => {
     let vigente = true;
@@ -43,7 +59,7 @@ function Contenido() {
 
   return (
     <>
-      <PageHeader eyebrow="EleviaMD" title="Membresía" description="Tu plan de acompañamiento médico. Entre más largo, menor tu precio mensual; los socios tienen descuento en el Marketplace." />
+      <PageHeader eyebrow="Lovity" title="Membresía" description="Tu plan de acompañamiento médico. Entre más largo, menor tu precio mensual; los socios tienen descuento en el Marketplace." />
 
       {ES_BETA && (
         <Card className="mb-6 border-primary/30 bg-primary-soft/40 text-sm">
@@ -74,6 +90,35 @@ function Contenido() {
       {params.get("pago") === "freemium" && !plan && <Card className="mb-6 text-sm">Volviste a Freemium. Así ven la app los usuarios sin membresía.</Card>}
       {params.get("pago") === "ok" && <Card className="mb-6 border-ok/40 bg-ok-soft/40 text-sm text-ok">¡Gracias! En cuanto Mercado Pago confirme el pago tu membresía queda activa.</Card>}
 
+      {elegido && !params.get("pago") && (() => {
+        const precio = precioPlan(elegido.precioMensual, mesesElegidos);
+        return (
+          <Card className="mb-8 border-2 border-primary/40">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.12em] text-primary uppercase">
+              <span className="grid size-6 place-items-center rounded-full bg-primary text-[11px] text-primary-foreground">2</span>
+              Último paso · Confirma y paga
+            </p>
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="font-heading text-2xl font-medium">
+                  {elegido.name} · {mesesElegidos} meses
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {pesos(precio.mensual)} al mes{precio.ahorro > 0 ? ` · ahorras ${pesos(precio.ahorro)}` : ""}
+                </p>
+              </div>
+              <p className="font-heading text-3xl font-medium tabular-nums">{pesos(precio.total)}</p>
+            </div>
+            <Boton className="mt-5 w-full sm:w-auto" disabled={cargando} onClick={() => contratar(elegido.id, mesesElegidos)}>
+              <Lock className="size-4" aria-hidden />
+              {cargando ? (ES_BETA ? "Activando…" : "Abriendo Mercado Pago…") : `Pagar ${pesos(precio.total)} con Mercado Pago`}
+            </Boton>
+            {error && <p className="mt-3 text-sm text-risk">{error}</p>}
+            <p className="mt-3 text-xs text-muted-foreground">Pago seguro a través de Mercado Pago. Si prefieres otro plan o periodo, elígelo abajo.</p>
+          </Card>
+        );
+      })()}
+
       <Card className="mb-10 flex flex-wrap items-center gap-4">
         <span className="grid size-12 place-items-center rounded-xl bg-primary-soft text-primary">
           <Crown className="size-6" aria-hidden />
@@ -95,19 +140,9 @@ function Contenido() {
           planActual={plan?.plan ?? null}
           mesesInicial={mesesInicial}
           cargando={cargando}
-          alElegir={async (p, meses) => {
-            setError(null);
-            setCargando(true);
-            try {
-              const { pago } = await contratarMembresia(p, meses);
-              window.location.assign(pago);
-            } catch (e) {
-              setError(e instanceof Error ? e.message : "No se pudo iniciar la contratación.");
-              setCargando(false);
-            }
-          }}
+          alElegir={contratar}
         />
-        {error && <p className="mt-4 text-sm text-risk">{error}</p>}
+        {error && !elegido && <p className="mt-4 text-sm text-risk">{error}</p>}
         {plan && !ES_BETA && <p className="mt-2 text-xs text-muted-foreground">Si contratas otro periodo mientras tu plan está vigente, empieza al terminar el actual.</p>}
       </section>
 

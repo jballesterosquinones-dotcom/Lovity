@@ -35,15 +35,17 @@ export function SiteHeader() {
             </a>
           ))}
         </nav>
-        <div className="flex items-center gap-4 sm:gap-6">
-          <Link href="/entrar?modo=entrar" className="hidden eyebrow 2xl:inline">Ingresar</Link>
+        <div className="flex items-center gap-3 sm:gap-5">
+          <Link href="/entrar?modo=entrar" className="whitespace-nowrap eyebrow text-[0.64rem] tracking-[0.1em] opacity-90 transition hover:opacity-100 sm:text-[0.7rem] sm:tracking-[0.24em]">
+            Iniciar sesión
+          </Link>
           <Link
-            href="/entrar"
+            href="/entrar?modo=crear"
             className={`whitespace-nowrap px-3 py-2.5 eyebrow text-[0.64rem] tracking-[0.1em] transition sm:px-5 sm:py-3 sm:text-[0.7rem] sm:tracking-[0.24em] ${
               solid ? "bg-bordeaux text-ivory hover:bg-wine" : "bg-ivory text-bordeaux hover:bg-champagne"
             }`}
           >
-            Evaluación y tratamiento
+            Crear cuenta
           </Link>
         </div>
       </div>

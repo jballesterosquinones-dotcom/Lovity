@@ -18,8 +18,8 @@ export function LogoPublico({ claro = true }: { claro?: boolean }) {
 }
 
 const ENLACES = [
-  { href: "/#tratamientos", texto: "Tratamientos" },
-  { href: "/#peptidos", texto: "Péptidos" },
+  { href: "/#nutricion", texto: "Nutrición" },
+  { href: "/#longevidad", texto: "Longevidad" },
   { href: "/#como-funciona", texto: "Cómo funciona" },
   { href: "/#planes", texto: "Planes" },
 ];

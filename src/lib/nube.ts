@@ -269,7 +269,7 @@ const MENSAJES: Record<string, string> = {
   email_exists: "Ya existe una cuenta con ese correo. Inicia sesión.",
   weak_password: "La contraseña debe tener al menos 6 caracteres.",
   email_not_confirmed: "Confirma tu correo con el enlace que te enviamos antes de iniciar sesión.",
-  confirmar_correo: "Te enviamos un correo para confirmar tu cuenta. Ábrelo y después inicia sesión.",
+  confirmar_correo: "¡Listo! Te enviamos un correo para confirmar tu cuenta. Ábrelo y continúa desde el enlace; si no lo ves, revisa tu carpeta de spam.",
   provider_disabled: "El acceso con Google estará disponible muy pronto. Por ahora entra con tu correo y contraseña.",
   validation_failed: "Este método de acceso aún no está habilitado.",
   over_request_rate_limit: "Demasiados intentos. Espera unos minutos.",
@@ -304,12 +304,23 @@ export async function entrarConGoogle() {
   comprobar(await cliente().auth.signInWithOAuth({ provider: "google", options: { redirectTo: regreso(`/entrar${siguiente ? `?siguiente=${encodeURIComponent(siguiente)}` : ""}`) } }));
 }
 
+/** Si el acceso con Google está activado en Supabase (para no mostrar un botón que solo daría error). */
+export async function googleActivo() {
+  const ajustes = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY! } })
+    .then((r) => r.json() as Promise<{ external?: { google?: boolean } }>)
+    .catch(() => null);
+  return !!ajustes?.external?.google;
+}
+
 export async function entrarConCorreo(correo: string, contrasena: string) {
   comprobar(await cliente().auth.signInWithPassword({ email: correo, password: contrasena }));
 }
 
 export async function crearCuenta(correo: string, contrasena: string) {
-  const { data } = comprobar(await cliente().auth.signUp({ email: correo, password: contrasena, options: { emailRedirectTo: regreso("/entrar?modo=entrar") } }));
+  // El enlace de confirmación conserva a dónde iba la persona (p. ej. el plan que estaba contratando).
+  const siguiente = new URLSearchParams(window.location.search).get("siguiente") ?? "";
+  const destino = `/entrar?modo=entrar${siguiente ? `&siguiente=${encodeURIComponent(siguiente)}` : ""}`;
+  const { data } = comprobar(await cliente().auth.signUp({ email: correo, password: contrasena, options: { emailRedirectTo: regreso(destino) } }));
   // Si el proyecto exige confirmar el correo, la cuenta se crea sin sesión hasta abrir el enlace.
   if (!data.session) throw { code: "confirmar_correo" };
 }

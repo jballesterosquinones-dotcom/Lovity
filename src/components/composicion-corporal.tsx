@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImageUp, PersonStanding, RefreshCcw, Ruler, Scale, Trash2, TriangleAlert, X } from "lucide-react";
+import { Camera, FileUp, ImageUp, PersonStanding, RefreshCcw, Ruler, Scale, Trash2, TriangleAlert, X } from "lucide-react";
+import { AnalisisCompleto, CapturaBioimpedancia } from "@/components/captura-bioimpedancia";
 import { GraficaLinea } from "@/components/graficas";
 import { Badge, Boton, Card, SeccionTitulo } from "@/components/kit";
 import { borrarEscaneo, calibracionVigente, escaneosDe, FUENTE, guardarEscaneo, prepararImagen, type Escaneo } from "@/lib/composicion";
@@ -18,7 +19,7 @@ const signo = (n: number, d = 1) => `${n > 0 ? "+" : ""}${Math.round(n * 10 ** d
 /** Sección completa de composición corporal (la usan el paciente y su médico). */
 export function ComposicionCorporal({ pacienteId, base, esMedico, alGuardar }: { pacienteId: string; base: DatosBase; esMedico?: boolean; alGuardar?: (peso: number, cintura: number | null) => void }) {
   const [lista, setLista] = useState<Escaneo[] | null>(null);
-  const [modo, setModo] = useState<"foto" | "manual" | null>(null);
+  const [modo, setModo] = useState<"foto" | "bioimpedancia" | "manual" | null>(null);
   const recargar = () => escaneosDe(pacienteId).then(setLista);
   useEffect(() => {
     let vigente = true;
@@ -35,8 +36,11 @@ export function ComposicionCorporal({ pacienteId, base, esMedico, alGuardar }: {
         <Boton onClick={() => setModo("foto")}>
           <Camera className="size-4" aria-hidden /> Nuevo escaneo con foto
         </Boton>
+        <Boton variant="secondary" onClick={() => setModo("bioimpedancia")}>
+          <FileUp className="size-4" aria-hidden /> Subir reporte de InBody o báscula
+        </Boton>
         <Boton variant="secondary" onClick={() => setModo("manual")}>
-          <Scale className="size-4" aria-hidden /> Capturar báscula o cinta
+          <Scale className="size-4" aria-hidden /> Capturar a mano
         </Boton>
       </div>
       {modo === "foto" && (
@@ -53,8 +57,10 @@ export function ComposicionCorporal({ pacienteId, base, esMedico, alGuardar }: {
           alCancelar={() => setModo(null)}
         />
       )}
-      {modo === "manual" && (
+      {(modo === "manual" || modo === "bioimpedancia") && (
         <Manual
+          key={modo}
+          fuenteInicial={modo === "bioimpedancia" ? "bioimpedancia" : "manual"}
           pacienteId={pacienteId}
           base={base}
           alTerminar={async (peso, cintura) => {
@@ -218,6 +224,11 @@ function Resultado({ escaneo: e, anterior, primero, sexo }: { escaneo: Escaneo; 
           </p>
         </Card>
       </div>
+      {e.composicion.inbody && (
+        <div className="mt-6">
+          <AnalisisCompleto datos={e.composicion.inbody} sexo={sexo} anterior={anterior?.composicion.inbody} />
+        </div>
+      )}
     </section>
   );
 }
@@ -584,16 +595,14 @@ function CamaraCuerpo({ vista, alCapturar, alCerrar }: { vista: "frente" | "perf
 
 // ---------------------------------------------------------------- Captura manual (báscula de bioimpedancia o cinta)
 
-function Manual({ pacienteId, base, alTerminar, alCancelar }: { pacienteId: string; base: DatosBase; alTerminar: (peso: number, cintura: number | null) => Promise<void>; alCancelar: () => void }) {
-  const [fuente, setFuente] = useState<"bioimpedancia" | "manual">("bioimpedancia");
+function Manual({ pacienteId, base, fuenteInicial = "bioimpedancia", alTerminar, alCancelar }: { pacienteId: string; base: DatosBase; fuenteInicial?: "bioimpedancia" | "manual"; alTerminar: (peso: number, cintura: number | null) => Promise<void>; alCancelar: () => void }) {
+  const [fuente, setFuente] = useState<"bioimpedancia" | "manual">(fuenteInicial);
   const [v, setV] = useState<Record<string, string>>({ talla: String(base.talla ?? ""), peso: String(base.peso ?? "") });
   const [estado, setEstado] = useState<string | null>(null);
   // Acepta coma decimal ("75,5"); un texto que no es número cuenta como vacío.
   const n = (k: string) => (v[k] !== undefined ? (parseNumero(v[k]) ?? null) : null);
-  const campos: [string, string][] =
-    fuente === "bioimpedancia"
-      ? [["talla", "Estatura (cm)"], ["peso", "Peso (kg)"], ["grasa", "Grasa corporal (%)"], ["musculo", "Músculo esquelético (kg)"], ["visceral", "Nivel de grasa visceral"], ["agua", "Agua corporal (L)"], ["tmb", "Metabolismo basal (kcal)"], ["cintura", "Cintura (cm)"], ["cadera", "Cadera (cm)"]]
-      : [["talla", "Estatura (cm)"], ["peso", "Peso (kg)"], ["cuello", "Cuello (cm)"], ["pecho", "Pecho (cm)"], ["cintura", "Cintura (cm)"], ["cadera", "Cadera (cm)"], ["muslo", "Muslo (cm)"], ["brazo", "Brazo (cm)"]];
+  // Cinta métrica (la báscula usa la captura completa de CapturaBioimpedancia).
+  const campos: [string, string][] = [["talla", "Estatura (cm)"], ["peso", "Peso (kg)"], ["cuello", "Cuello (cm)"], ["pecho", "Pecho (cm)"], ["cintura", "Cintura (cm)"], ["cadera", "Cadera (cm)"], ["muslo", "Muslo (cm)"], ["brazo", "Brazo (cm)"]];
   return (
     <Card className="border-primary/30">
       <div className="flex items-center justify-between">
@@ -608,6 +617,11 @@ function Manual({ pacienteId, base, alTerminar, alCancelar }: { pacienteId: stri
           <X className="size-5" aria-hidden />
         </button>
       </div>
+      {fuente === "bioimpedancia" ? (
+        <div className="mt-5">
+          <CapturaBioimpedancia pacienteId={pacienteId} base={base} alTerminar={alTerminar} />
+        </div>
+      ) : (
       <form
         className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"
         onSubmit={async (e) => {
@@ -616,22 +630,12 @@ function Manual({ pacienteId, base, alTerminar, alCancelar }: { pacienteId: stri
           const peso = n("peso");
           if (!talla || !peso) return setEstado("Estatura y peso son obligatorios.");
           if (talla < 120 || talla > 220 || peso < 30 || peso > 300) return setEstado("Revisa estatura (en cm, p. ej. 170) y peso (en kg).");
-          const grasaCapturada = n("grasa");
-          if (fuente === "bioimpedancia" && grasaCapturada !== null && (grasaCapturada < 2 || grasaCapturada > 70)) return setEstado("Revisa la grasa corporal: va en porcentaje (p. ej. 25.3).");
           const medidas = { cuello: n("cuello"), pecho: n("pecho"), cintura: n("cintura"), cadera: n("cadera"), muslo: n("muslo"), brazo: n("brazo") };
           const d = { tallaCm: talla, pesoKg: peso, sexo: base.sexo, edad: base.edad };
-          let composicion: Escaneo["composicion"];
-          if (fuente === "bioimpedancia") {
-            const grasa = n("grasa");
-            const calc = medidas.cintura ? composicionDesde(medidas, d) : null;
-            const masaGrasa = grasa !== null ? Math.round(peso * grasa) / 100 : calc?.masa_grasa;
-            composicion = { ...(calc ?? {}), grasa_pct: grasa ?? calc?.grasa_pct, masa_grasa: masaGrasa, masa_magra: masaGrasa !== undefined ? Math.round((peso - masaGrasa) * 10) / 10 : undefined, musculo: n("musculo") ?? calc?.musculo, agua: n("agua") ?? calc?.agua, tmb: n("tmb") ?? calc?.tmb, imc: Math.round((peso / (talla / 100) ** 2) * 10) / 10, grasa_visceral: n("visceral") };
-          } else {
-            if (!medidas.cintura) return setEstado("La cintura es necesaria para estimar la composición.");
-            composicion = composicionDesde(medidas, d);
-          }
+          if (!medidas.cintura) return setEstado("La cintura es necesaria para estimar la composición.");
+          const composicion: Escaneo["composicion"] = composicionDesde(medidas, d);
           try {
-            await guardarEscaneo({ pacienteId, fuente, talla, peso, medidas, composicion });
+            await guardarEscaneo({ pacienteId, fuente: "manual", talla, peso, medidas, composicion });
             await alTerminar(peso, medidas.cintura);
           } catch {
             setEstado("No se pudo guardar.");
@@ -649,6 +653,7 @@ function Manual({ pacienteId, base, alTerminar, alCancelar }: { pacienteId: stri
           {estado && <span className="text-sm text-risk">{estado}</span>}
         </div>
       </form>
+      )}
     </Card>
   );
 }

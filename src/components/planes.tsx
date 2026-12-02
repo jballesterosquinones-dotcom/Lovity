@@ -37,7 +37,7 @@ export function Planes({ alElegir, planActual, mesesInicial = 3, cargando }: { a
         ))}
       </div>
 
-      <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {plans.map((p) => {
           const gratis = p.precioMensual === 0;
           const precio = precioPlan(p.precioMensual, meses);
@@ -54,7 +54,7 @@ export function Planes({ alElegir, planActual, mesesInicial = 3, cargando }: { a
               </p>
               <p className={cn("mt-3 min-h-10 text-sm", oscuro ? "text-ivory/75" : "text-taupe")}>
                 {gratis ? (
-                  "Para siempre, sin tarjeta."
+                  "Durante un mes, sin tarjeta."
                 ) : (
                   <>
                     {pesos(precio.total)} por {meses} meses

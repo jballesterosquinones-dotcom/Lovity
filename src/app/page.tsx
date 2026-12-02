@@ -94,7 +94,7 @@ export default function Home() {
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <Button href="#evaluacion" variant="light">Haz tu evaluación gratuita</Button>
-            <p className="text-sm text-ivory/70">Empieza gratis · planes desde $443 MXN al mes</p>
+            <p className="text-sm text-ivory/70">Primer mes gratis · planes desde $2,925 MXN al mes</p>
           </div>
         </div>
       </section>

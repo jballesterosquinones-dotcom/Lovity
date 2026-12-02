@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       indicacion_adicional: indicacion || undefined,
       cantidad_de_variantes: cantidad,
       limites_de_caracteres: { titular: limites.titular, texto: limites.texto, llamado: 20 },
-      planes: "Bienestar y belleza $590 al mes · Control de peso y diabetes $3,000 al mes · Salud integral $4,500 al mes · Evaluación médica inicial gratuita",
+      planes: "Prueba gratuita de un mes · Control de peso y diabetes $3,900 al mes · Salud integral $5,900 al mes · Ambos incluyen 1 consulta al mes con nutrióloga, presencial o por telemedicina · Evaluación médica inicial gratuita",
     },
     esquema: ESQUEMA,
   });

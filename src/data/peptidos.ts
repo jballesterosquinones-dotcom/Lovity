@@ -15,11 +15,11 @@ export type Filtro = { nombre: string; revisar: (c: Contexto) => { estado: Estad
 /** Familias en las que se agrupa el catálogo cuando se muestra completo. */
 export type FamiliaPeptido = "metabolismo" | "reparacion" | "crecimiento" | "piel" | "sexual" | "neuro" | "longevidad" | "mezcla" | "no_peptido";
 export const FAMILIAS: { id: FamiliaPeptido; nombre: string; descripcion: string }[] = [
-  { id: "metabolismo", nombre: "Incretinas y control metabólico", descripcion: "Peso, azúcar y apetito. Es la familia con más evidencia: varios son medicamentos aprobados." },
-  { id: "crecimiento", nombre: "Eje de la hormona de crecimiento", descripcion: "Estimulan la hormona de crecimiento o imitan fragmentos de ella. Solo uno está aprobado, y para una indicación muy específica." },
+  { id: "metabolismo", nombre: "Incretinas y control metabólico", descripcion: "Peso, azúcar y apetito. Es la familia con más evidencia en personas." },
+  { id: "crecimiento", nombre: "Eje de la hormona de crecimiento", descripcion: "Estimulan la hormona de crecimiento o imitan fragmentos de ella." },
   { id: "reparacion", nombre: "Reparación de tejidos", descripcion: "Se promueven para lesiones y recuperación. La evidencia es casi toda en animales." },
-  { id: "piel", nombre: "Piel y colágeno", descripcion: "Desde suplementos orales con estudios modestos hasta péptidos inyectados sin estudios de seguridad." },
-  { id: "sexual", nombre: "Deseo sexual y pigmentación", descripcion: "Actúan sobre los receptores de melanocortina: uno está aprobado, otro se vende de forma ilegal." },
+  { id: "piel", nombre: "Piel y colágeno", descripcion: "Se promueven para la piel y la producción de colágeno. La evidencia en personas es limitada." },
+  { id: "sexual", nombre: "Deseo sexual", descripcion: "Actúan sobre los receptores de melanocortina del cerebro, relacionados con el deseo sexual." },
   { id: "neuro", nombre: "Neuromoduladores", descripcion: "Se atribuyen efectos sobre memoria y estrés; fuera de Rusia la evidencia es escasa." },
   { id: "longevidad", nombre: "Longevidad y mitocondrias", descripcion: "Hipótesis atractivas con evidencia muy limitada, casi siempre sin réplica independiente." },
   { id: "mezcla", nombre: "Mezclas en un mismo frasco", descripcion: "Combinan péptidos sin estudios. Juntarlos no mejora la evidencia de ninguno." },
@@ -97,17 +97,6 @@ const filtroAzucar = (gravedad: "alerta" | "cuidado"): Filtro => ({
     return { estado: "ok", detalle: claves.map(c.dato).join(" · ") };
   },
 });
-
-const F_RINON: Filtro = {
-  nombre: "Función de los riñones",
-  revisar: (c) => {
-    const tfge = c.v("tfge");
-    if (c.tiene("renal") || (tfge !== undefined && tfge < 30))
-      return { estado: "cuidado", detalle: tfge !== undefined ? c.dato("tfge") : "Marcaste enfermedad de los riñones" };
-    if (tfge === undefined) return { estado: "sin_dato", detalle: "Sube un estudio con creatinina" };
-    return { estado: "ok", detalle: c.dato("tfge") };
-  },
-};
 
 const F_WILSON: Filtro = {
   nombre: "Enfermedad de Wilson u otro trastorno del cobre",
@@ -249,7 +238,7 @@ export const PEPTIDOS: Peptido[] = [
     familia: "crecimiento",
     alias: ["Egrifta"],
     queEs: "Un análogo de la hormona que estimula la liberación de hormona de crecimiento (GHRH).",
-    paraQueSeEstudia: "Reducir la grasa abdominal en personas con VIH y lipodistrofia. Es su única indicación aprobada.",
+    paraQueSeEstudia: "Reducir la grasa abdominal en personas con VIH y lipodistrofia. Es para lo único que está indicada.",
     evidencia: {
       nivel: "A",
       resumen: "Redujo la grasa visceral en personas con VIH y lipodistrofia. No hay evidencia sólida para antienvejecimiento ni pérdida de peso en otras personas.",
@@ -262,7 +251,7 @@ export const PEPTIDOS: Peptido[] = [
       if (c.tiene("cancer")) return { veredicto: "no_recomendado", motivo: "Está contraindicada con cáncer activo.", datos: ["Antecedente de cáncer"] };
       return {
         veredicto: "no_recomendado",
-        motivo: "Solo está aprobada y estudiada para lipodistrofia en personas con VIH. Para otros fines (antienvejecimiento, grasa abdominal en general) no hay evidencia suficiente.",
+        motivo: "Solo está estudiada para lipodistrofia en personas con VIH. Para otros fines (antienvejecimiento, grasa abdominal en general) no hay evidencia suficiente.",
         datos: [],
       };
     },
@@ -295,7 +284,7 @@ export const PEPTIDOS: Peptido[] = [
     evaluar: (c) => {
       if (c.tiene("hipertension") || c.tiene("cardiovascular"))
         return { veredicto: "no_recomendado", motivo: "Eleva la presión arterial temporalmente; está contraindicada con presión alta o enfermedad del corazón.", datos: [c.tiene("hipertension") ? "Presión alta" : "Enfermedad cardiovascular"] };
-      if (c.sexo === "M") return { veredicto: "no_recomendado", motivo: "Solo está aprobada y estudiada en mujeres premenopáusicas.", datos: [] };
+      if (c.sexo === "M") return { veredicto: "no_recomendado", motivo: "Solo está estudiada en mujeres premenopáusicas.", datos: [] };
       if (c.tiene("embarazo")) return { veredicto: "no_recomendado", motivo: "No se usa en embarazo.", datos: ["Embarazo o lactancia"] };
       return { veredicto: "precaucion", motivo: "Solo aplica si tienes deseo sexual bajo que te causa angustia y aún no estás en la menopausia. Requiere valoración médica.", datos: [] };
     },
@@ -306,35 +295,6 @@ export const PEPTIDOS: Peptido[] = [
       { cuando: "Primeras aplicaciones", que: "Náusea y presión arterial" },
       { cuando: "Con uso repetido", que: "Manchas oscuras en cara, encías o pecho" },
     ],
-  },
-  {
-    id: "colageno",
-    metas: ["piel", "longevidad"],
-    nombre: "Péptidos de colágeno (oral)",
-    tipo: "Suplemento alimenticio",
-    clase: "Péptidos de colágeno hidrolizado, por vía oral",
-    familia: "piel",
-    queEs: "Colágeno hidrolizado en fragmentos pequeños que se toman en polvo o cápsulas.",
-    paraQueSeEstudia: "Elasticidad e hidratación de la piel, dolor articular y, junto con ejercicio, masa muscular.",
-    evidencia: {
-      nivel: "B",
-      resumen: "Ensayos clínicos muestran mejoras modestas en elasticidad de la piel y dolor articular. La calidad de los estudios es variable y muchos los financia la industria.",
-      fuentes: ["de Miranda et al., meta-análisis, Int J Dermatol 2021", "García-Coronado et al., meta-análisis (osteoartritis), Int Orthop 2019"],
-    },
-    regulacion: { fda: "Se vende como suplemento dietético (no es medicamento)", mexico: "Suplemento alimenticio" },
-    contraindicaciones: ["Alergia a la fuente (pescado, bovino)"],
-    efectosAdversos: ["Molestias digestivas leves"],
-    evaluar: (c) => {
-      if (c.tiene("renal") || (c.v("tfge") ?? 100) < 30)
-        return { veredicto: "precaucion", motivo: "Suma proteína a tu dieta; con riñones que filtran poco, consúltalo con tu médico.", datos: [c.dato("tfge")] };
-      if (c.edad >= 40)
-        return { veredicto: "recomendado", motivo: "A partir de los 40 la producción de colágeno baja; podría ayudarte con piel y articulaciones. El efecto es modesto.", datos: [`Edad: ${c.edad} años`] };
-      return { veredicto: "no_necesario", motivo: "A tu edad el beneficio esperado es pequeño; una dieta con suficiente proteína es suficiente.", datos: [`Edad: ${c.edad} años`] };
-    },
-    filtros: [F_RINON],
-    valoresClave: ["tfge"],
-    antesDeEmpezar: [],
-    seguimiento: [{ cuando: "A los 3 meses", que: "Valora si notas cambio en piel o articulaciones; si no, no vale la pena seguir" }],
   },
   {
     id: "bpc-157",
@@ -458,56 +418,6 @@ export const PEPTIDOS: Peptido[] = [
     seguimiento: [{ cuando: "En crema", que: "Irritación o enrojecimiento: si aparece, suspéndelo" }],
   },
   {
-    id: "liraglutida",
-    nombre: "Liraglutida",
-    tipo: "Medicamento aprobado",
-    clase: "Agonista del receptor de GLP-1, de aplicación diaria",
-    familia: "metabolismo",
-    alias: ["Saxenda", "Victoza"],
-    metas: ["peso", "azucar", "corazon"],
-    queEs: "Un análogo de GLP-1 de aplicación diaria, de la misma familia que la semaglutida pero más antiguo.",
-    paraQueSeEstudia: "Diabetes tipo 2 y obesidad.",
-    evidencia: {
-      nivel: "A",
-      resumen: "Redujo en promedio 8% del peso en un año y, en personas con diabetes y riesgo cardiovascular, disminuyó los eventos cardiovasculares.",
-      fuentes: ["SCALE Obesity and Prediabetes, NEJM 2015", "LEADER, NEJM 2016"],
-    },
-    regulacion: { fda: "Aprobada: diabetes tipo 2 (2010), obesidad (2014)", mexico: "Disponible con receta (Victoza, Saxenda); verifica el registro vigente con COFEPRIS." },
-    contraindicaciones: ["Cáncer medular de tiroides o MEN2 (personal o familiar)", "Embarazo y lactancia", "Antecedente de pancreatitis (con cautela)"],
-    efectosAdversos: ["Náusea, vómito, diarrea", "Problemas de vesícula biliar", "Se aplica todos los días"],
-    evaluar: (c) => evaluarGlp1(c, "la liraglutida"),
-    filtros: FILTROS_GLP1,
-    valoresClave: ["imc", "hba1c", "glucosa", "trigliceridos", "ldl", "alt", "tfge"],
-    antesDeEmpezar: GLP1_ANTES,
-    seguimiento: GLP1_SEGUIMIENTO,
-  },
-  {
-    id: "aod-9604",
-    nombre: "AOD-9604",
-    tipo: "En investigación (no aprobado)",
-    clase: "Fragmento sintético de la hormona de crecimiento (aminoácidos 176 a 191)",
-    familia: "crecimiento",
-    metas: ["peso"],
-    queEs: "Un fragmento modificado de la hormona de crecimiento, promovido para \"quemar grasa\".",
-    paraQueSeEstudia: "Se desarrolló como tratamiento para la obesidad.",
-    evidencia: {
-      nivel: "B",
-      resumen: "Sí se probó en humanos: en ensayos clínicos para obesidad no logró una pérdida de peso significativa frente a placebo y su desarrollo se abandonó.",
-      fuentes: ["Stier et al., seguridad en humanos, J Endocrinol Metab 2013"],
-    },
-    regulacion: { fda: "No aprobado", mexico: "Sin registro sanitario", deporte: "Prohibido por la Agencia Mundial Antidopaje (WADA)" },
-    contraindicaciones: ["Embarazo y lactancia", "Cáncer actual o reciente"],
-    efectosAdversos: ["Poco estudiados a largo plazo", "Riesgo de contaminación en productos no regulados"],
-    evaluar: () => ({
-      veredicto: "no_recomendado",
-      motivo: "Se probó en personas para bajar de peso y no funcionó mejor que el placebo. Hay opciones con evidencia real para eso.",
-      datos: [],
-    }),
-    filtros: FILTROS_NO_APROBADO,
-    valoresClave: [],
-    ...SIN_PROTOCOLO,
-  },
-  {
     id: "epitalon",
     nombre: "Epitalón",
     tipo: "En investigación (no aprobado)",
@@ -576,13 +486,13 @@ export const PEPTIDOS: Peptido[] = [
     evaluar: (c) => {
       const r = evaluarGlp1(c, "la retatrutida");
       if (r.veredicto === "no_recomendado") return r;
-      // Aun con el perfil indicado, no está aprobada: como máximo "con precaución", y siempre con el aviso.
-      const aviso = "Además, aún no está aprobada y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones aprobadas (semaglutida o tirzepatida): platícalas con tu médico.";
+      // Aun con el perfil indicado, sin estudios completos: como máximo "con precaución", y siempre con el aviso.
+      const aviso = "Además, aún no tiene estudios completos de seguridad y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones con más evidencia (semaglutida o tirzepatida): platícalas con tu médico.";
       return {
         veredicto: "precaucion",
         motivo:
           r.veredicto === "recomendado"
-            ? "Tu perfil es el de las personas en las que se estudia, pero aún no está aprobada y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones aprobadas (semaglutida o tirzepatida): platícalas con tu médico."
+            ? "Tu perfil es el de las personas en las que se estudia, pero aún no tiene estudios completos de seguridad y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones con más evidencia (semaglutida o tirzepatida): platícalas con tu médico."
             : `${r.motivo} ${aviso}`,
         datos: r.datos,
       };
@@ -651,8 +561,8 @@ export const PEPTIDOS: Peptido[] = [
         veredicto: "precaucion",
         motivo:
           r.veredicto === "recomendado"
-            ? "Tu perfil es el de las personas en las que se estudia, pero aún no está aprobada y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones aprobadas (semaglutida o tirzepatida): platícalas con tu médico."
-            : `${r.motivo} Además, no está aprobada y lo que se vende hoy no es el medicamento de los ensayos.`,
+            ? "Tu perfil es el de las personas en las que se estudia, pero aún no tiene estudios completos de seguridad y lo que se vende hoy no es el medicamento de los ensayos. Para tu perfil existen opciones con más evidencia (semaglutida o tirzepatida): platícalas con tu médico."
+            : `${r.motivo} Además, aún no tiene estudios completos de seguridad y lo que se vende hoy no es el medicamento de los ensayos.`,
         datos: r.datos,
       };
     },
@@ -660,80 +570,6 @@ export const PEPTIDOS: Peptido[] = [
     valoresClave: ["imc", "hba1c", "glucosa", "trigliceridos"],
     antesDeEmpezar: GLP1_ANTES,
     seguimiento: GLP1_SEGUIMIENTO,
-  },
-  {
-    id: "sermorelina",
-    nombre: "Sermorelina",
-    tipo: "En investigación (no aprobado)",
-    clase: "Fragmento activo (1-29) de la GHRH, hormona liberadora de hormona de crecimiento",
-    familia: "crecimiento",
-    alias: ["Geref", "GRF 1-29"],
-    metas: ["musculo", "longevidad", "sueno"],
-    queEs: "Un fragmento de la hormona que le ordena a la hipófisis liberar hormona de crecimiento. Se usó como prueba diagnóstica y en niños con deficiencia; hoy se vende en farmacias magistrales para \"antienvejecimiento\".",
-    paraQueSeEstudia: "Aumentar la hormona de crecimiento propia; se promueve para masa muscular, sueño y energía.",
-    evidencia: {
-      nivel: "C",
-      resumen:
-        "Sí eleva la hormona de crecimiento en estudios pequeños, pero no hay ensayos que demuestren que eso se traduzca en más músculo, mejor sueño o más años de vida en adultos sanos, ni datos de seguridad a largo plazo.",
-      fuentes: ["Vittone et al., Metabolism 1997 (adultos mayores, 16 semanas)", "Walker, Clin Interv Aging 2006 (revisión)"],
-    },
-    regulacion: {
-      fda: "El producto original (Geref) fue aprobado con fines diagnósticos y se retiró del mercado en 2008; hoy solo existe en farmacias magistrales, sin aprobación para antienvejecimiento",
-      mexico: "Sin registro sanitario",
-      deporte: "Prohibida por la Agencia Mundial Antidopaje (WADA)",
-    },
-    contraindicaciones: ["Cáncer actual o reciente", "Diabetes o prediabetes (puede subir el azúcar)", "Embarazo y lactancia"],
-    efectosAdversos: ["Enrojecimiento y dolor en el sitio de aplicación", "Dolor de cabeza y bochornos", "Retención de líquidos y aumento del azúcar"],
-    evaluar: (c) =>
-      evaluarNoAprobado(c, (c) =>
-        glucosaAlta(c)
-          ? {
-              veredicto: "no_recomendado",
-              motivo: "Al subir la hormona de crecimiento puede elevar tu azúcar, que ya está por arriba de lo normal.",
-              datos: ["glucosa", "hba1c"].filter((k) => c.v(k) !== undefined).map(c.dato),
-            }
-          : null,
-      ),
-    filtros: [F_CANCER, F_EMBARAZO, filtroAzucar("alerta")],
-    valoresClave: ["glucosa", "hba1c", "insulina"],
-    antesDeEmpezar: ["Glucosa en ayunas y HbA1c", "IGF-1 (factor de crecimiento)"],
-    seguimiento: [
-      { cuando: "A los 3 meses", que: "Glucosa, HbA1c e IGF-1: si suben, se suspende" },
-      { cuando: "Todo el tiempo", que: "Hinchazón, dolor articular o adormecimiento de manos" },
-    ],
-  },
-  {
-    id: "melanotan-2",
-    nombre: "Melanotan-2",
-    tipo: "En investigación (no aprobado)",
-    clase: "Análogo sintético de la hormona alfa-MSH (agonista no selectivo de melanocortinas)",
-    familia: "sexual",
-    alias: ["MT-2", "Barbie peptide"],
-    metas: ["piel"],
-    queEs: "Un péptido que oscurece la piel al estimular la producción de melanina y que también afecta el apetito y el deseo sexual. Se vende de forma ilegal para \"broncearse sin sol\".",
-    paraQueSeEstudia: "Se estudió para proteger la piel del sol y para la disfunción eréctil; el desarrollo se abandonó por sus efectos adversos.",
-    evidencia: {
-      nivel: "C",
-      resumen:
-        "Los estudios en humanos son pequeños y antiguos. Lo que sí está documentado son los daños: cambios en lunares y casos de melanoma, erecciones prolongadas, náusea intensa y daño renal y muscular con productos de venta ilegal.",
-      fuentes: ["Dorr et al., Arch Dermatol 2004", "Habbema et al., Melanoma Res 2017 (melanoma tras Melanotan)"],
-    },
-    regulacion: {
-      fda: "No aprobado. La FDA y las agencias europeas han emitido alertas por su venta ilegal",
-      mexico: "Sin registro sanitario; COFEPRIS no lo autoriza",
-    },
-    contraindicaciones: ["Lunares atípicos o antecedente de melanoma o de cáncer de piel", "Cáncer actual o reciente", "Embarazo y lactancia", "Enfermedad del corazón o presión alta"],
-    efectosAdversos: ["Aparición o cambio de lunares y riesgo de melanoma", "Náusea, vómito y pérdida de apetito", "Erecciones prolongadas y dolorosas", "Daño renal y muscular (rabdomiólisis) reportados"],
-    evaluar: (c) =>
-      evaluarNoAprobado(c, () => ({
-        veredicto: "no_recomendado",
-        motivo:
-          "No lo recomendamos para nadie: se vende de forma ilegal, no tiene control de calidad y hay casos documentados de melanoma y de daño renal. Para la piel, el bloqueador solar y el GHK-Cu en crema son las opciones seguras.",
-        datos: [],
-      })),
-    filtros: [F_CANCER, F_EMBARAZO, F_CORAZON, F_PRESION],
-    valoresClave: [],
-    ...SIN_PROTOCOLO,
   },
   {
     id: "semax",

@@ -17,24 +17,23 @@ const NIVELES: { nivel: NivelEvidencia; titulo: string; texto: string }[] = [
     nivel: "A",
     titulo: "Evidencia clínica",
     texto:
-      "Ensayos en humanos y aprobación regulatoria para una indicación concreta. Su uso lo decide un médico. Ejemplos: semaglutida, tirzepatida, tesamorelina.",
+      "Ensayos grandes en humanos para un uso concreto. Su uso lo decide un médico. Ejemplos: semaglutida, tirzepatida, tesamorelina.",
   },
   {
     nivel: "B",
-    titulo: "En investigación",
+    titulo: "Evidencia limitada",
     texto:
       "Se ha estudiado en humanos, pero sin ensayos que confirmen eficacia y seguridad a mediano o largo plazo. Que suba un marcador no significa que mejore tu salud. Ejemplos: retatrutida, cagrilintida.",
   },
   {
     nivel: "C",
-    titulo: "Preclínico",
+    titulo: "Evidencia preliminar",
     texto:
-      "La evidencia viene de animales o de laboratorio. No hay ensayos robustos en personas y se vende “solo para investigación”. Ejemplos: BPC-157, TB-500, epitalón.",
+      "La evidencia viene de animales o de laboratorio. No hay ensayos robustos en personas. Ejemplos: BPC-157, TB-500, epitalón.",
   },
 ];
 
-const TONO_TIPO = { "Medicamento aprobado": "primary", "Suplemento alimenticio": "neutral", "En investigación (no aprobado)": "warn" } as const;
-const NOMBRE_NIVEL: Record<NivelEvidencia, string> = { A: "Evidencia clínica", B: "En investigación", C: "Preclínico" };
+const NOMBRE_NIVEL: Record<NivelEvidencia, string> = { A: "Evidencia clínica", B: "Evidencia limitada", C: "Evidencia preliminar" };
 
 export default function ConocePage() {
   return (
@@ -43,7 +42,7 @@ export default function ConocePage() {
         <ArrowLeft className="size-4" aria-hidden /> Péptidos
       </Link>
       <PageHeader
-        eyebrow="Investigación y educación"
+        eyebrow="Educación"
         title="Conoce más de los péptidos"
         description="Qué son, por qué no todos valen lo mismo y cómo distinguir el que tiene ciencia detrás del que solo tiene marketing."
       />
@@ -89,8 +88,7 @@ export default function ConocePage() {
           <SeccionTitulo id="proveedor">Qué exigirle a quien te lo venda</SeccionTitulo>
           <Card>
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Un medicamento aprobado se compra en farmacia con receta. Para todo lo demás, tres datos separan a un proveedor serio del resto, y los
-              tres deberían estar publicados, no entregarse solo si los pides:
+              Tres datos separan a un proveedor serio del resto, y los tres deberían estar publicados, no entregarse solo si los pides:
             </p>
             <ul className="mt-4 grid gap-3 sm:grid-cols-3">
               {[
@@ -115,7 +113,7 @@ export default function ConocePage() {
         <section id="reconstitucion" aria-labelledby="como-se-reconstituye" className="scroll-mt-24">
           <SeccionTitulo id="como-se-reconstituye">Cómo se reconstituye un péptido en polvo</SeccionTitulo>
           <p className="mb-4 max-w-2xl text-sm text-muted-foreground">
-            Los péptidos no aprobados se venden como polvo liofilizado que hay que disolver antes de usarlo. Si tu médico te indicó uno, esto es lo
+            Muchos péptidos se venden como polvo liofilizado que hay que disolver antes de usarlo. Si tu médico te indicó uno, esto es lo
             que evita contaminarlo, dañarlo o equivocarte de dosis.
           </p>
           <Reconstitucion />
@@ -183,7 +181,6 @@ export default function ConocePage() {
                             <span className="min-w-0 flex-1">
                               <span className="flex flex-wrap items-center gap-2">
                                 <span className="font-semibold">{p.nombre}</span>
-                                <Badge tone={TONO_TIPO[p.tipo]}>{p.tipo}</Badge>
                                 {p.noEsPeptido && <Badge tone="neutral">No es un péptido</Badge>}
                               </span>
                               <span className="mt-0.5 block text-sm text-muted-foreground">{p.clase}</span>

@@ -182,9 +182,8 @@ function Calculadora() {
       )}
 
       <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-        Verifica el cálculo dos veces antes de cargar la jeringa; la FDA ha reportado sobredosis por confundir miligramos con unidades. Los medicamentos
-        aprobados (semaglutida, tirzepatida, liraglutida) vienen listos en pluma y no se reconstituyen: si alguien te vende uno en polvo, no es el
-        producto de farmacia.
+        Verifica el cálculo dos veces antes de cargar la jeringa; la FDA ha reportado sobredosis por confundir miligramos con unidades. La semaglutida y la
+        tirzepatida de farmacia vienen listas en pluma y no se reconstituyen: si alguien te vende una en polvo, no es el producto de farmacia.
       </p>
     </Card>
   );

@@ -72,8 +72,8 @@ export default function PeptidosPage() {
       <div className="mb-4 flex gap-3 rounded-2xl border border-warn/25 bg-warn-soft px-5 py-4">
         <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
         <p className="text-sm leading-relaxed text-warn">
-          Esta información es para platicar con tu médico, nunca para automedicarte. Muchos péptidos que se venden en internet no están aprobados, no
-          tienen estudios en humanos y no tienen control de calidad.{" "}
+          Esta información es para platicar con tu médico, nunca para automedicarte. Muchos péptidos que se venden en internet no tienen estudios en
+          humanos ni control de calidad.{" "}
           <Link href="/especialistas" className="font-semibold underline underline-offset-2">
             Encuentra a quién consultar
           </Link>
@@ -130,8 +130,6 @@ export default function PeptidosPage() {
   );
 }
 
-const TONO_TIPO = { "Medicamento aprobado": "primary", "Suplemento alimenticio": "neutral", "En investigación (no aprobado)": "warn" } as const;
-
 function FichaPeptido({ p, r, meta, filtros, valores }: Item) {
   return (
     <Card className="scroll-mt-24 p-0" id={`p-${p.id}`}>
@@ -140,7 +138,6 @@ function FichaPeptido({ p, r, meta, filtros, valores }: Item) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[15px] font-semibold">{p.nombre}</h3>
-              <Badge tone={TONO_TIPO[p.tipo]}>{p.tipo}</Badge>
               {p.noEsPeptido && <Badge tone="neutral">No es un péptido</Badge>}
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={`Evidencia nivel ${p.evidencia.nivel}`}>
                 <NivelEvidenciaIndicador nivel={p.evidencia.nivel} />
@@ -184,11 +181,7 @@ function FichaPeptido({ p, r, meta, filtros, valores }: Item) {
               Dar seguimiento
             </BotonLink>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Regulacion titulo="Estados Unidos (FDA)" texto={p.regulacion.fda} />
-            <Regulacion titulo="México" texto={p.regulacion.mexico} />
-            {p.regulacion.deporte && <Regulacion titulo="Deporte" texto={p.regulacion.deporte} />}
-          </div>
+          {p.regulacion.deporte && <Regulacion titulo="Deporte" texto={p.regulacion.deporte} />}
           <div className="grid gap-6 sm:grid-cols-2">
             <Bloque titulo="No se recomienda si…">
               <ul className="space-y-1.5">
@@ -408,8 +401,8 @@ function Protocolo({ p }: { p: Peptido }) {
       <p className="font-semibold">Si lo platicas con tu médico</p>
       {vacio ? (
         <p className="mt-2 leading-relaxed text-muted-foreground">
-          No existe un protocolo validado de estudios ni de seguimiento: al no estar aprobado ni probado en ensayos con personas, nadie sabe con
-          certeza qué vigilar ni cada cuándo.
+          No existe un protocolo validado de estudios ni de seguimiento: al no estar probado en ensayos con personas, nadie sabe con certeza qué
+          vigilar ni cada cuándo.
         </p>
       ) : (
         <div className="mt-3 grid gap-6 sm:grid-cols-2">

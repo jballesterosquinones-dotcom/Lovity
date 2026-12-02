@@ -102,7 +102,7 @@ export const geneticReveals = [
 ];
 
 export const geneticSteps = [
-  { title: "Toma de muestra", text: "Una muestra sencilla y sin dolor. Tu especialista te indica cómo y dónde tomarla." },
+  { title: "Muestra de saliva", text: "Sin agujas ni dolor: solo una muestra de saliva. Tu especialista te indica cómo tomarla." },
   { title: "Análisis en laboratorio", text: "Un laboratorio especializado lee las variantes de tus genes relacionadas con tu salud." },
   { title: "Tu plan, a la medida de tu ADN", text: "Tu especialista te explica los resultados y ajusta tu nutrición, tu ejercicio y tus estudios preventivos." },
 ];
@@ -251,7 +251,7 @@ export const faqs = [
   },
   {
     q: "¿Qué es un análisis genético y para qué sirve?",
-    a: "Es un estudio de laboratorio que lee partes de tu ADN relacionadas con tu metabolismo, tus nutrientes, tu respuesta al ejercicio y tu predisposición a algunas enfermedades. No es un diagnóstico: muestra tendencias. Sirve para prevenir a tiempo y elegir los hábitos que mejor le funcionan a tu cuerpo. Se hace una sola vez en la vida y está incluido en el plan Salud integral.",
+    a: "Es un estudio de laboratorio que lee partes de tu ADN relacionadas con tu metabolismo, tus nutrientes, tu respuesta al ejercicio y tu predisposición a algunas enfermedades. Se hace con una muestra de saliva, sin agujas. No es un diagnóstico: muestra tendencias. Sirve para prevenir a tiempo y elegir los hábitos que mejor le funcionan a tu cuerpo. Se hace una sola vez en la vida y está incluido en el plan Salud integral.",
   },
   {
     q: "¿Cómo funciona el plan de nutrición?",

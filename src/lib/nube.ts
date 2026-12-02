@@ -316,11 +316,15 @@ export async function entrarConCorreo(correo: string, contrasena: string) {
   comprobar(await cliente().auth.signInWithPassword({ email: correo, password: contrasena }));
 }
 
-export async function crearCuenta(correo: string, contrasena: string) {
+/**
+ * Crea la cuenta. `datos` se guarda en el perfil del usuario y lo usa el correo de confirmación
+ * (por ejemplo, el resumen del plan que la persona está contratando).
+ */
+export async function crearCuenta(correo: string, contrasena: string, datos?: Record<string, string>) {
   // El enlace de confirmación conserva a dónde iba la persona (p. ej. el plan que estaba contratando).
   const siguiente = new URLSearchParams(window.location.search).get("siguiente") ?? "";
   const destino = `/entrar?modo=entrar${siguiente ? `&siguiente=${encodeURIComponent(siguiente)}` : ""}`;
-  const { data } = comprobar(await cliente().auth.signUp({ email: correo, password: contrasena, options: { emailRedirectTo: regreso(destino) } }));
+  const { data } = comprobar(await cliente().auth.signUp({ email: correo, password: contrasena, options: { emailRedirectTo: regreso(destino), data: datos } }));
   // Si el proyecto exige confirmar el correo, la cuenta se crea sin sesión hasta abrir el enlace.
   if (!data.session) throw { code: "confirmar_correo" };
 }

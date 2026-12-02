@@ -152,7 +152,21 @@ function Contenido() {
           <h2 className="mt-8 mb-4 font-heading text-2xl font-medium">
             {crear ? (compra ? "Crea tu cuenta para continuar" : "Crea tu cuenta gratis") : compra ? "Inicia sesión para continuar" : "Inicia sesión"}
           </h2>
-          <Acceso modo={modo} alCambiarModo={cambiarModo} />
+          <Acceso
+            modo={modo}
+            alCambiarModo={cambiarModo}
+            datosRegistro={
+              compra
+                ? {
+                    plan_nombre: compra.plan.name,
+                    plan_meses: String(compra.meses),
+                    plan_mensual: pesos(compra.mensual),
+                    plan_total: pesos(compra.total),
+                    plan_incluye: compra.plan.features.join(" · "),
+                  }
+                : undefined
+            }
+          />
         </div>
       </div>
     </div>

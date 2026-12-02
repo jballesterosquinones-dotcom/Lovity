@@ -220,7 +220,7 @@ export default function Home() {
               </p>
               <p className="mt-4 text-sm leading-relaxed text-taupe">
                 No es un diagnóstico: muestra tendencias. Tus hábitos siguen decidiendo gran parte del resultado, y por eso
-                saberlo a tiempo hace la diferencia. Se hace una sola vez en la vida.
+                saberlo a tiempo hace la diferencia. Se hace una sola vez en la vida, con una muestra de saliva.
               </p>
             </div>
           </div>
@@ -625,7 +625,7 @@ export default function Home() {
               <a href="#">Avisos COFEPRIS</a>
             </div>
           </div>
-          <p className="mt-8 text-xs text-ivory/35">© 2026 Lovity. Todos los derechos reservados.</p>
+          <p className="mt-8 text-xs text-ivory/35">© 2026 Lovity de México, S.A.P.I. de C.V. Todos los derechos reservados.</p>
         </div>
       </footer>
 

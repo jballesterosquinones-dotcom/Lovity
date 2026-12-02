@@ -20,7 +20,18 @@ type Modo = "entrar" | "crear";
  * Formulario de acceso: consentimiento expreso, Google (solo si está activado) o correo y contraseña.
  * El modo lo controla la página (`modo` + `alCambiarModo`); sin ellos, el formulario lo maneja solo.
  */
-export function Acceso({ modoInicial = "crear", modo: modoControlado, alCambiarModo }: { modoInicial?: Modo; modo?: Modo; alCambiarModo?: (m: Modo) => void }) {
+export function Acceso({
+  modoInicial = "crear",
+  modo: modoControlado,
+  alCambiarModo,
+  datosRegistro,
+}: {
+  modoInicial?: Modo;
+  modo?: Modo;
+  alCambiarModo?: (m: Modo) => void;
+  /** Se guardan en la cuenta nueva y aparecen en el correo de confirmación. */
+  datosRegistro?: Record<string, string>;
+}) {
   const [acepta, setAcepta] = useState(() => !!consentimientoLocal());
   const [modoPropio, setModoPropio] = useState<Modo>(modoInicial);
   const modo = modoControlado ?? modoPropio;
@@ -90,7 +101,7 @@ export function Acceso({ modoInicial = "crear", modo: modoControlado, alCambiarM
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          correr(() => (crear ? crearCuenta(correo.trim(), contrasena) : entrarConCorreo(correo.trim(), contrasena)));
+          correr(() => (crear ? crearCuenta(correo.trim(), contrasena, datosRegistro) : entrarConCorreo(correo.trim(), contrasena)));
         }}
       >
         <label className="block">

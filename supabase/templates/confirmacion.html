@@ -1,0 +1,128 @@
+<!--
+  Correo de confirmación de cuenta de Lovity (Supabase → Authentication → Emails → "Confirm signup").
+  Asunto: Confirma tu cuenta en Lovity
+  Usa los datos que guarda /entrar al registrarse desde un plan de pago (user_metadata):
+  plan_nombre, plan_meses, plan_mensual, plan_total, plan_incluye.
+-->
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confirma tu cuenta en Lovity</title>
+  </head>
+  <body style="margin:0;padding:0;background:#f2f1ec;font-family:Helvetica,Arial,sans-serif;color:#2a1418;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f1ec;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e6dfd3;">
+            <!-- Encabezado -->
+            <tr>
+              <td style="padding:32px 40px 24px;border-bottom:3px solid #bf966d;">
+                <img src="https://lovity.vercel.app/logo-dark.png" alt="Lovity" width="140" style="display:block;width:140px;height:auto;border:0;" />
+              </td>
+            </tr>
+
+            <!-- Saludo -->
+            <tr>
+              <td style="padding:32px 40px 8px;">
+                <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;color:#7e0721;">Confirma tu correo electrónico</h1>
+                <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Estimado(a) usuario(a):</p>
+                <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">
+                  Gracias por registrarte en <strong>Lovity</strong> con el correo <strong>{{ .Email }}</strong>.
+                  Para activar tu cuenta y proteger tu información, confirma que este correo te pertenece.
+                </p>
+              </td>
+            </tr>
+
+            {{ if .Data.plan_nombre }}
+            <!-- Resumen de lo que va a contratar -->
+            <tr>
+              <td style="padding:16px 40px 8px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f4ee;border:1px solid #e6dfd3;">
+                  <tr>
+                    <td style="padding:20px 24px 8px;">
+                      <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#bf966d;font-weight:700;">Resumen de tu contratación</p>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:0 24px 20px;">
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:15px;line-height:1.5;">
+                        <tr>
+                          <td style="padding:8px 0;border-bottom:1px solid #e6dfd3;color:#6b5a55;">Plan</td>
+                          <td align="right" style="padding:8px 0;border-bottom:1px solid #e6dfd3;font-weight:600;">{{ .Data.plan_nombre }}</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:8px 0;border-bottom:1px solid #e6dfd3;color:#6b5a55;">Duración</td>
+                          <td align="right" style="padding:8px 0;border-bottom:1px solid #e6dfd3;font-weight:600;">{{ .Data.plan_meses }} meses</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:8px 0;border-bottom:1px solid #e6dfd3;color:#6b5a55;">Precio mensual</td>
+                          <td align="right" style="padding:8px 0;border-bottom:1px solid #e6dfd3;font-weight:600;">{{ .Data.plan_mensual }} MXN</td>
+                        </tr>
+                        <tr>
+                          <td style="padding:12px 0 0;color:#2a1418;font-weight:700;">Total a pagar</td>
+                          <td align="right" style="padding:12px 0 0;font-size:20px;font-weight:700;color:#7e0721;">{{ .Data.plan_total }} MXN</td>
+                        </tr>
+                      </table>
+                      <p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:#6b5a55;"><strong style="color:#2a1418;">Incluye:</strong> {{ .Data.plan_incluye }}.</p>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:16px 0 0;font-size:14px;line-height:1.6;">
+                  <strong>Aún no se ha realizado ningún cargo.</strong> Al confirmar tu correo continuarás al pago seguro con Mercado Pago, donde
+                  podrás revisar el total antes de pagar. Precios en pesos mexicanos con IVA incluido.
+                </p>
+              </td>
+            </tr>
+            {{ else }}
+            <tr>
+              <td style="padding:8px 40px;">
+                <p style="margin:0;font-size:15px;line-height:1.6;">
+                  Tu cuenta incluye <strong>un mes gratuito</strong> con planes de nutrición, planes de ejercicio y seguimiento por tu cuenta.
+                  No se requiere tarjeta.
+                </p>
+              </td>
+            </tr>
+            {{ end }}
+
+            <!-- Botón -->
+            <tr>
+              <td align="center" style="padding:28px 40px 8px;">
+                <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#7e0721;color:#ffffff;text-decoration:none;font-size:15px;font-weight:700;letter-spacing:1px;padding:16px 36px;">
+                  {{ if .Data.plan_nombre }}Confirmar correo y continuar al pago{{ else }}Confirmar mi correo{{ end }}
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:12px 40px 28px;">
+                <p style="margin:0;font-size:12px;line-height:1.6;color:#6b5a55;text-align:center;">
+                  Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+                  <a href="{{ .ConfirmationURL }}" style="color:#7e0721;word-break:break-all;">{{ .ConfirmationURL }}</a>
+                </p>
+              </td>
+            </tr>
+
+            <tr>
+              <td style="padding:0 40px 32px;">
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#6b5a55;">
+                  Si tú no creaste esta cuenta, puedes ignorar este correo; no se activará ningún servicio ni se realizará ningún cargo.
+                </p>
+              </td>
+            </tr>
+
+            <!-- Pie -->
+            <tr>
+              <td style="padding:24px 40px;background:#2a1418;color:#d9cfc4;font-size:12px;line-height:1.7;">
+                <strong style="color:#ffffff;">Lovity de México, S.A.P.I. de C.V.</strong><br />
+                Callejón de las Magnolias 2673, Ciudad Bugambilias, Zapopan, Jalisco<br />
+                Tel. y WhatsApp 33 4577 3846 · <a href="mailto:primercontacto@lovity.com" style="color:#bf966d;">primercontacto@lovity.com</a><br />
+                <a href="https://lovity.vercel.app/privacidad" style="color:#bf966d;">Aviso de privacidad</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

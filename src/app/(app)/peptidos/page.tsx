@@ -174,7 +174,8 @@ function FichaPeptido({ p, r, meta, filtros, valores }: Item) {
           <Bloque titulo="¿Qué es?">{p.queEs}</Bloque>
           {filtros.length > 0 && <RevisionSeguridad filtros={filtros} />}
           {valores.length > 0 && <TusValores valores={valores} />}
-          {USO_PEPTIDOS[p.id] && <ComoSeUsaBloque uso={USO_PEPTIDOS[p.id]} conFicha={!!FICHAS[p.id]} />}
+          {/* Con ficha de aplicación se muestra solo la ficha; sin ficha, solo si hay una dosis que mostrar. */}
+          {!FICHAS[p.id] && USO_PEPTIDOS[p.id]?.dosis.length ? <ComoSeUsaBloque uso={USO_PEPTIDOS[p.id]} /> : null}
           {FICHAS[p.id] && <FichaAplicacionBloque f={FICHAS[p.id]} />}
           <Protocolo p={p} />
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed px-5 py-4">
@@ -344,7 +345,7 @@ function Lista({ titulo, items, punto = "bg-primary" }: { titulo: string; items:
   );
 }
 
-function ComoSeUsaBloque({ uso, conFicha = false }: { uso: ComoSeUsa; conFicha?: boolean }) {
+function ComoSeUsaBloque({ uso }: { uso: ComoSeUsa }) {
   return (
     <div>
       <p className="font-semibold">Cómo se usa: lo que se conoce</p>
@@ -368,12 +369,8 @@ function ComoSeUsaBloque({ uso, conFicha = false }: { uso: ComoSeUsa; conFicha?:
         <div className="mt-3 flex gap-3 rounded-xl border border-dashed p-4">
           <CircleHelp className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
           <div>
-            <p className="font-medium">{conFicha ? "Sin dosis de ensayos clínicos en personas" : "Sin dosis establecida"}</p>
-            <p className="mt-0.5 leading-relaxed text-muted-foreground">
-              {conFicha
-                ? "Los estudios en personas todavía no definen una dosis. La ficha de aplicación de abajo es un protocolo de referencia: tu médico decide si aplica para ti y en qué cantidad."
-                : uso.nota}
-            </p>
+            <p className="font-medium">Sin dosis establecida</p>
+            <p className="mt-0.5 leading-relaxed text-muted-foreground">{uso.nota}</p>
           </div>
         </div>
       )}

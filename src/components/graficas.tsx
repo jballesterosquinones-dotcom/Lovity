@@ -95,6 +95,9 @@ export function GraficaLinea({ titulo, subtitulo, datos, unidad, ajustar = false
   const y = (v: number) => M.arr + (1 - (v - piso) / (tope - piso)) * (H - M.arr - M.abj);
   const linea = datos.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(d.valor).toFixed(1)}`).join(" ");
   const marcas = Array.from({ length: Math.round((tope - piso) / paso) + 1 }, (_, i) => piso + i * paso);
+  // Con pasos menores a 1 (p. ej. HbA1c de 6.1 a 6.4) el eje lleva decimales; si no, todas las marcas dirían lo mismo.
+  const decimales = paso < 1 ? Math.min(2, Math.ceil(-Math.log10(paso))) : 0;
+  const marca = (m: number) => (decimales ? m.toFixed(decimales) : compacto(m));
   const etiquetasX = datos.map((d, i) => ({ d, i })).filter(({ i }) => i === 0 || i === datos.length - 1 || i % Math.ceil(datos.length / 6) === 0);
   const ultimo = datos.at(-1);
 
@@ -124,7 +127,7 @@ export function GraficaLinea({ titulo, subtitulo, datos, unidad, ajustar = false
             <g key={m}>
               <line x1={M.izq} x2={W - M.der} y1={y(m)} y2={y(m)} stroke={REJILLA} strokeWidth="1" />
               <text x={M.izq - 6} y={y(m) + 4} textAnchor="end" fontSize="10" fill="#6e5b53" className="tabular-nums">
-                {compacto(m)}
+                {marca(m)}
               </text>
             </g>
           ))}

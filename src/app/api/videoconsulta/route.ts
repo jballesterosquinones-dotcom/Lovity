@@ -11,7 +11,7 @@ const DAILY = "https://api.daily.co/v1";
 const ANTES_MIN = 15;
 const DESPUES_MIN = 30;
 
-type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: string; sala: string | null };
+type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: string; sala: string | null; modalidad?: string };
 
 export const maxDuration = 30;
 
@@ -38,9 +38,10 @@ export async function POST(request: Request) {
   if (typeof citaId !== "string" || !/^[0-9a-f-]{36}$/.test(citaId)) return Response.json({ error: "Cita no válida." }, { status: 400 });
 
   const admin = createClient(url, servicio, { auth: { persistSession: false } });
-  const { data: cita } = await admin.from("citas").select("id, medico_id, paciente_id, inicio, fin, estado, sala").eq("id", citaId).maybeSingle<Cita>();
+  const { data: cita } = await admin.from("citas").select("id, medico_id, paciente_id, inicio, fin, estado, sala, modalidad").eq("id", citaId).maybeSingle<Cita>();
   if (!cita || (cita.medico_id !== uid && cita.paciente_id !== uid)) return Response.json({ error: "Esta cita no es tuya." }, { status: 403 });
   if (cita.estado !== "agendada") return Response.json({ error: "Esta cita ya no está vigente." }, { status: 409 });
+  if (cita.modalidad === "presencial") return Response.json({ error: "Esta cita es presencial: no tiene videoconsulta." }, { status: 409 });
 
   const ahora = Date.now();
   const abre = Date.parse(cita.inicio) - ANTES_MIN * 60_000;

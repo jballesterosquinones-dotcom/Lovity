@@ -15,7 +15,7 @@ export type RolEquipo = "direccion" | "ventas" | "almacen" | "contabilidad" | "m
 export type Rol = { cargado: boolean; medico: Medico | null; admin: boolean; equipo: RolEquipo | null };
 
 export type MedicoVinculado = { medico_id: string; nombre: string; especialidad: string; cedula: string; desde: string };
-export type PacienteVinculado = { paciente_id: string; correo: string; desde: string };
+export type PacienteVinculado = { paciente_id: string; correo: string; desde: string; nombre?: string | null };
 
 export type Nota = { id: string; medico_id: string; paciente_id: string; texto: string; visible_paciente: boolean; creado: string };
 

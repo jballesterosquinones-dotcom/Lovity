@@ -141,7 +141,7 @@ function FilaPaciente({ fila }: { fila: Fila }) {
     <Link href={`/medico/pacientes/${fila.paciente_id}`} className="group block">
       <Card className="flex flex-wrap items-center gap-x-6 gap-y-3 transition-colors group-hover:border-primary/40">
         <div className="min-w-48 flex-1">
-          <p className="font-semibold">{p?.nombre || fila.correo}</p>
+          <p className="font-semibold">{p?.nombre || fila.nombre || fila.correo}</p>
           <p className="text-sm text-muted-foreground">
             {p ? `${edadEnAnios(p.fechaNacimiento)} años · ${p.sexo === "F" ? "Mujer" : "Hombre"} · ${p.pesoKg} kg` : "Perfil incompleto"}
           </p>

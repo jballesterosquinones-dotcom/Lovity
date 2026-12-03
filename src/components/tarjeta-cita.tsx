@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CalendarClock, Video } from "lucide-react";
+import { CalendarClock, MapPin, Video } from "lucide-react";
 import { Badge, Boton, Card, Confirmar } from "@/components/kit";
 import { cancelarCita, completarCita, fechaMx, horaMx, salaAbierta, type Cita } from "@/lib/agenda";
 
@@ -15,18 +15,19 @@ export function TarjetaCita({ cita, con, esMedico, alCambiar }: { cita: Cita; co
   }, []);
   const abierta = salaAbierta(cita, ahora);
   const pasada = Date.parse(cita.fin) < ahora;
+  const presencial = cita.modalidad === "presencial";
 
   return (
     <Card className="flex flex-wrap items-center gap-4 p-5">
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary">
-        <CalendarClock className="size-5" aria-hidden />
+      <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${presencial ? "bg-sidebar text-sidebar-accent" : "bg-primary-soft text-primary"}`}>
+        {presencial ? <MapPin className="size-5" aria-hidden /> : <CalendarClock className="size-5" aria-hidden />}
       </span>
       <div className="min-w-48 flex-1">
         <p className="font-semibold first-letter:uppercase">
           {fechaMx(cita.inicio)} · {horaMx(cita.inicio)}
         </p>
         <p className="text-sm text-muted-foreground">
-          {con}
+          {presencial ? "Presencial" : "Telemedicina"} · {con}
           {cita.motivo ? ` · ${cita.motivo}` : ""}
         </p>
       </div>
@@ -39,7 +40,7 @@ export function TarjetaCita({ cita, con, esMedico, alCambiar }: { cita: Cita; co
               <Video className="size-4" aria-hidden /> Entrar a la videoconsulta
             </Link>
           ) : (
-            !pasada && <Badge tone="primary">La sala abre 15 min antes</Badge>
+            !pasada && <Badge tone="primary">{presencial ? "En consultorio" : "La sala abre 15 min antes"}</Badge>
           )}
           {esMedico && (pasada || abierta) && (
             <Boton variant="secondary" onClick={() => void completarCita(cita.id).then(alCambiar)}>

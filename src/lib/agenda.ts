@@ -13,7 +13,8 @@ export const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Vier
 
 export type Bloque = { id?: string; dia_semana: number; hora_inicio: string; hora_fin: string; duracion_min: number };
 export type EstadoCita = "agendada" | "cancelada" | "completada";
-export type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: EstadoCita; motivo: string; sala: string | null; cancelada_por: string | null };
+export type Modalidad = "telemedicina" | "presencial";
+export type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: EstadoCita; motivo: string; sala: string | null; cancelada_por: string | null; modalidad?: Modalidad; creada_por?: string | null };
 export type Mensaje = { id: string; medico_id: string; paciente_id: string; autor_id: string; texto: string; creado: string; leido: string | null };
 
 function datos<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -29,7 +30,7 @@ export const fechaMx = (iso: string) => new Date(iso).toLocaleDateString("es-MX"
 export const diaMx = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: ZONA });
 
 /** Puede entrar a la sala: desde 15 minutos antes hasta 30 minutos después del fin. */
-export const salaAbierta = (c: Cita, ahora = Date.now()) => c.estado === "agendada" && ahora >= Date.parse(c.inicio) - 15 * 60_000 && ahora <= Date.parse(c.fin) + 30 * 60_000;
+export const salaAbierta = (c: Cita, ahora = Date.now()) => c.modalidad !== "presencial" && c.estado === "agendada" && ahora >= Date.parse(c.inicio) - 15 * 60_000 && ahora <= Date.parse(c.fin) + 30 * 60_000;
 
 // ---------------------------------------------------------------- Horarios
 
@@ -80,6 +81,11 @@ const MENSAJES_CITA: Record<string, string> = {
   fuera_de_horario: "Ese horario ya no está disponible.",
   ya_tiene_cita: "Ya tienes una cita próxima con este médico. Cancélala si quieres cambiarla.",
   ocupado: "Alguien acaba de tomar ese horario. Elige otro.",
+  empalme: "Ya tienes otra cita en ese horario. Elige otra hora.",
+  en_el_pasado: "Esa hora ya pasó. Elige una fecha y hora futuras.",
+  no_es_medico: "Solo los especialistas activos pueden agendar.",
+  duracion: "Elige una duración válida.",
+  modalidad: "Elige si la cita es presencial o por telemedicina.",
 };
 
 export function mensajeCita(e: unknown): string {
@@ -90,6 +96,19 @@ export function mensajeCita(e: unknown): string {
 export async function agendarCita(medicoId: string, inicio: string, motivo: string): Promise<string> {
   return datos(await cliente().rpc("agendar_cita", { p_medico: medicoId, p_inicio: inicio, p_motivo: motivo })) as string;
 }
+
+/** El especialista agenda una cita con un paciente vinculado (presencial o por telemedicina). */
+export async function agendarCitaMedico(c: { pacienteId: string; inicio: string; duracion: number; modalidad: Modalidad; motivo: string }): Promise<string> {
+  return datos(await cliente().rpc("agendar_cita_medico", { p_paciente: c.pacienteId, p_inicio: c.inicio, p_duracion: c.duracion, p_modalidad: c.modalidad, p_motivo: c.motivo })) as string;
+}
+
+/** Citas de la sesión actual entre dos fechas (para la vista de semana). */
+export async function citasEntre(desde: Date, hasta: Date): Promise<Cita[]> {
+  return datos(await cliente().from("citas").select("*").gte("inicio", desde.toISOString()).lt("inicio", hasta.toISOString()).order("inicio")) ?? [];
+}
+
+/** ISO de una fecha (AAAA-MM-DD) y hora (HH:MM) en hora del centro de México. */
+export const isoMx = (fecha: string, hora: string) => new Date(`${fecha}T${hora}:00${DESFASE}`).toISOString();
 
 export async function cancelarCita(id: string) {
   datos(await cliente().rpc("cancelar_cita", { p_cita: id }));

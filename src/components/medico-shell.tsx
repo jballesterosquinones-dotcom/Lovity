@@ -14,7 +14,7 @@ import logoLight from "../../public/logo-light.png";
 const NAV = [
   { href: "/medico", label: "Pacientes", icon: LayoutDashboard },
   { href: "/medico/agenda", label: "Agenda", icon: CalendarDays },
-  { href: "/medico/invitar", label: "Invitar pacientes", icon: QrCode },
+  { href: "/medico/invitar", label: "Alta e invitaciones", icon: QrCode },
 ];
 
 const activo = (pathname: string, href: string) => (href === "/medico" ? pathname === href || pathname.startsWith("/medico/pacientes") : pathname.startsWith(href));
@@ -53,7 +53,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-sidebar px-4 py-6 text-sidebar-foreground md:flex print:!hidden">
-        <Link href="/medico" className="px-3" aria-label="Portal médico EleviaMD">
+        <Link href="/medico" className="px-3" aria-label="Portal de especialistas Lovity">
           <Image src={logoLight} alt="Lovity" priority className="h-8 w-auto" />
         </Link>
         <p className="mt-2 px-3 text-[11px] font-semibold tracking-[0.2em] text-sidebar-accent uppercase">Portal médico</p>
@@ -96,7 +96,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-sidebar px-5 py-3.5 md:hidden print:hidden">
-        <Link href="/medico" className="shrink-0" aria-label="Portal médico EleviaMD">
+        <Link href="/medico" className="shrink-0" aria-label="Portal de especialistas Lovity">
           <Image src={logoLight} alt="Lovity" priority className="h-6 w-auto" />
         </Link>
         <nav className="ml-auto flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]" aria-label="Portal médico">

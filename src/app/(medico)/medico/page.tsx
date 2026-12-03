@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Clock, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, UserPlus, Users } from "lucide-react";
 import { Badge, BotonLink, Card, Cargando, PageHeader, SeccionTitulo } from "@/components/kit";
 import { calcularAlertas, severidadMaxima, ultimaActividad, type Alerta, type Severidad } from "@/lib/alertas";
 import { edadEnAnios, hoyISO } from "@/lib/calculos";
@@ -69,7 +69,11 @@ export default function PanelMedicoPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Portal médico" title="Tus pacientes" description="Seguimiento en tiempo real de quienes te autorizaron a ver su expediente. Los pacientes con alertas aparecen primero." />
+      <PageHeader eyebrow="Portal de especialistas" title="Tus pacientes" description="Seguimiento en tiempo real de quienes te autorizaron a ver su expediente. Los pacientes con alertas aparecen primero.">
+        <BotonLink href="/medico/invitar">
+          <UserPlus className="size-4" aria-hidden /> Dar de alta paciente
+        </BotonLink>
+      </PageHeader>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Indicador icono={Users} etiqueta="Pacientes activos" valor={resumen.total} />
@@ -81,10 +85,10 @@ export default function PanelMedicoPage() {
         <Card className="mt-10 px-6 py-12 text-center">
           <p className="font-heading text-2xl font-medium">Aún no tienes pacientes vinculados</p>
           <p className="mx-auto mt-3 max-w-md text-sm text-muted-foreground">
-            Comparte tu código o tu enlace de invitación. Cuando el paciente lo acepte en su app, aparecerá aquí con su expediente.
+            Da de alta a un paciente nuevo con usuario y contraseña, o comparte tu código para que quien ya tiene cuenta te autorice. Aparecerá aquí con su expediente.
           </p>
           <BotonLink href="/medico/invitar" className="mt-6">
-            Invitar pacientes
+            Dar de alta o invitar pacientes
           </BotonLink>
         </Card>
       ) : (

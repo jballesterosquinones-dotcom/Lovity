@@ -13,6 +13,7 @@ import {
   Stethoscope,
   Syringe,
   Target,
+  TrendingUp,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/composicion", label: "Composición corporal", icon: PersonStanding, soloEscritorio: true },
   { href: "/comida", label: "Analizar comida", icon: Camera, soloEscritorio: true },
   { href: "/progreso", label: "Mi progreso", icon: ChartNoAxesColumnIncreasing, corto: "Progreso" },
+  { href: "/evolucion", label: "Mi evolución", icon: TrendingUp, soloEscritorio: true },
   { href: "/peptidos", label: "Péptidos", icon: Syringe },
   { href: "/especialistas", label: "Especialistas", icon: Stethoscope },
   { href: "/mi-medico", label: "Mi médico", icon: HeartHandshake, soloEscritorio: true },

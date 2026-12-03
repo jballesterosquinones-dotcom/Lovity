@@ -8,6 +8,7 @@ import { Chat } from "@/components/chat";
 import { ControlGlucemicoMedico } from "@/components/diabetes-medico";
 import { ResumenHistoriaMedico } from "@/components/historia-tarjetas";
 import { ComposicionMedico } from "@/components/composicion-medico";
+import { EvolucionPaciente } from "@/components/evolucion";
 import { AsistenteClinico, PlanAlimentacionMedico } from "@/components/practica-clinica";
 import { NOMBRE_TIPO, TIPOS_INDICACION, tiposPermitidos, type Area, type Dieta, type NuevaDieta, type TipoIndicacion } from "@/data/nutricion-clinica";
 import { Badge, Boton, Card, Cargando, Confirmar, EstadoBadge, PageHeader, SeccionTitulo } from "@/components/kit";
@@ -104,6 +105,12 @@ export default function ExpedientePacientePage() {
       {datos ? <Clinico datos={datos} /> : <Card className="text-sm text-muted-foreground">El paciente aún no tiene datos guardados en su expediente.</Card>}
       {medico && <ControlGlucemicoMedico pacienteId={id} medicoId={medico.user_id} />}
       {medico && <ComposicionMedico pacienteId={id} datos={datos} />}
+      {medico && (
+        <section className="mt-10">
+          <h2 className="mb-6 font-heading text-2xl font-medium">Evolución y seguimiento</h2>
+          <EvolucionPaciente pacienteId={id} datos={datos} esMedico yo={medico.user_id} />
+        </section>
+      )}
       {medico && (
         <div className="mt-10 space-y-10">
           <AsistenteClinico

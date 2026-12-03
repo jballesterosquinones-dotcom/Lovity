@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import Image from "next/image";
 import { BriefcaseMedical, Camera, CloudCheck, CloudUpload, HeartHandshake, ShieldCheck, UserRound, Video } from "lucide-react";
+import { importarCapturasClinicas } from "@/lib/evolucion";
 import { iniciarNube, useNube } from "@/lib/nube";
 import { BotonCerrarSesion } from "@/components/cerrar-sesion";
 import { inicioDeRol } from "@/components/admin-shell";
@@ -88,6 +89,12 @@ function PortalMedicoLink() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   useEffect(() => iniciarNube(), []);
+  // Suma a los datos del paciente lo que su especialista capturó en consulta (una vez por sesión cargada).
+  const nubeEstado = useNube();
+  const uidCargado = nubeEstado.cargado ? nubeEstado.usuario?.uid : undefined;
+  useEffect(() => {
+    if (uidCargado) void importarCapturasClinicas().catch(() => 0);
+  }, [uidCargado]);
 
   return (
     <div className="min-h-dvh md:flex">

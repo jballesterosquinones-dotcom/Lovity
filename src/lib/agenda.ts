@@ -42,7 +42,7 @@ export async function disponibilidadDe(medicoId: string): Promise<Bloque[]> {
 /** Reemplaza todos los horarios del médico por los nuevos. */
 export async function guardarDisponibilidad(medicoId: string, bloques: Bloque[]) {
   datos(await cliente().from("disponibilidad").delete().eq("medico_id", medicoId));
-  if (bloques.length) datos(await cliente().from("disponibilidad").insert(bloques.map(({ dia_semana, hora_inicio, hora_fin, duracion_min }) => ({ medico_id: medicoId, dia_semana, hora_inicio, hora_fin, duracion_min }))));
+  if (bloques.length) datos(await cliente().from("disponibilidad").insert(bloques.map(({ dia_semana, hora_inicio, hora_fin }) => ({ medico_id: medicoId, dia_semana, hora_inicio, hora_fin, duracion_min: 30 }))));
 }
 
 const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -50,6 +50,8 @@ const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${St
 
 /** Anticipación mínima para solicitar (el especialista necesita tiempo para aceptar). */
 export const ANTICIPACION_MIN = 120;
+/** Las citas que solicita el paciente duran siempre 30 minutos. */
+export const DURACION_PACIENTE = 30;
 
 /** Horarios libres de los próximos días, agrupados por fecha (hora de México): fuera de citas, solicitudes y bloqueos. */
 export async function horariosLibres(medicoId: string, dias = 21): Promise<{ fecha: string; horarios: { inicio: string; duracion: number }[] }[]> {
@@ -64,10 +66,10 @@ export async function horariosLibres(medicoId: string, dias = 21): Promise<{ fec
     const dow = new Date(`${fecha}T12:00:00${DESFASE}`).getUTCDay();
     const horarios: { inicio: string; duracion: number }[] = [];
     for (const b of bloques.filter((x) => x.dia_semana === dow)) {
-      for (let m = minutos(b.hora_inicio); m + b.duracion_min <= minutos(b.hora_fin); m += b.duracion_min) {
+      for (let m = minutos(b.hora_inicio); m + DURACION_PACIENTE <= minutos(b.hora_fin); m += DURACION_PACIENTE) {
         const ini = new Date(`${fecha}T${hhmm(m)}:00${DESFASE}`).getTime();
-        const fin = ini + b.duracion_min * 60_000;
-        if (ini >= minimo && !ocupados.some(([a, z]) => a < fin && z > ini)) horarios.push({ inicio: new Date(ini).toISOString(), duracion: b.duracion_min });
+        const fin = ini + DURACION_PACIENTE * 60_000;
+        if (ini >= minimo && !ocupados.some(([a, z]) => a < fin && z > ini) && !horarios.some((h) => h.inicio === new Date(ini).toISOString())) horarios.push({ inicio: new Date(ini).toISOString(), duracion: DURACION_PACIENTE });
       }
     }
     if (horarios.length) salida.push({ fecha, horarios: horarios.sort((a, b) => a.inicio.localeCompare(b.inicio)) });
@@ -87,6 +89,18 @@ export async function crearBloqueo(b: { medicoId: string; inicio: string; fin: s
 
 export async function borrarBloqueo(id: string) {
   datos(await cliente().from("bloqueos_agenda").delete().eq("id", id));
+}
+
+/** WhatsApp del paciente, guardado en su cuenta (se usa en todas sus citas sin volver a pedirlo). */
+export async function miTelefono(): Promise<string> {
+  const { data } = await cliente().auth.getUser();
+  return String(data.user?.user_metadata?.telefono ?? "");
+}
+
+export async function guardarMiTelefono(telefono: string) {
+  const limpio = telefono.replace(/\D/g, "");
+  const { error } = await cliente().auth.updateUser({ data: { telefono: limpio } });
+  if (error) throw error;
 }
 
 export async function guardarWhatsappMedico(telefono: string) {

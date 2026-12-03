@@ -6,7 +6,7 @@ import { MapPin, Video } from "lucide-react";
 import { TarjetaCita } from "@/components/tarjeta-cita";
 import { Boton, Card, Cargando, PageHeader, SeccionTitulo } from "@/components/kit";
 import { TarjetaHistoriaPaciente } from "@/components/historia-tarjetas";
-import { avisarCita, fechaMx, horaMx, horariosLibres, mensajeCita, misCitas, solicitarCita, type Cita, type Modalidad } from "@/lib/agenda";
+import { avisarCita, fechaMx, guardarMiTelefono, horaMx, horariosLibres, mensajeCita, miTelefono, misCitas, solicitarCita, type Cita, type Modalidad } from "@/lib/agenda";
 import { misMedicos, type MedicoVinculado } from "@/lib/clinica";
 import { cn } from "@/lib/utils";
 
@@ -17,16 +17,19 @@ import { cn } from "@/lib/utils";
 export default function ConsultasPage() {
   const [medicos, setMedicos] = useState<MedicoVinculado[] | null>(null);
   const [citas, setCitas] = useState<Cita[]>([]);
+  // WhatsApp guardado en la cuenta del paciente (Perfil): se usa en todas sus citas sin volver a pedirlo.
+  const [telGuardado, setTelGuardado] = useState("");
   const [ahora] = useState(() => Date.now());
 
   const cargarCitas = useCallback(() => void misCitas().then(setCitas), []);
 
   useEffect(() => {
     let vigente = true;
-    void Promise.all([misMedicos(), misCitas()]).then(([m, c]) => {
+    void Promise.all([misMedicos(), misCitas(), miTelefono().catch(() => "")]).then(([m, c, t]) => {
       if (!vigente) return;
       setMedicos(m);
       setCitas(c);
+      setTelGuardado(t);
     });
     return () => {
       vigente = false;
@@ -38,8 +41,7 @@ export default function ConsultasPage() {
   const proximas = citas.filter((c) => (c.estado === "agendada" || c.estado === "solicitada") && Date.parse(c.fin) + 30 * 60_000 > ahora);
   // Solicitudes que el especialista no pudo aceptar (de la última semana), para que el paciente elija otro horario.
   const rechazadas = citas.filter((c) => c.estado === "rechazada" && Date.parse(c.inicio) > ahora - 7 * 86_400_000);
-  // El WhatsApp que usó la última vez, para no volver a escribirlo.
-  const telefono = [...citas].reverse().find((c) => c.telefono_paciente)?.telefono_paciente ?? "";
+
 
   return (
     <>
@@ -71,7 +73,7 @@ export default function ConsultasPage() {
         {medicos.length ? (
           <div className="space-y-5">
             {medicos.map((m) => (
-              <Reservar key={m.medico_id} medico={m} telefonoPrevio={telefono} alAgendar={cargarCitas} />
+              <Reservar key={m.medico_id} medico={m} telefonoGuardado={telGuardado} alGuardarTelefono={setTelGuardado} alAgendar={cargarCitas} />
             ))}
           </div>
         ) : (
@@ -90,17 +92,18 @@ export default function ConsultasPage() {
 
 type Dia = { fecha: string; horarios: { inicio: string; duracion: number }[] };
 
-function Reservar({ medico, telefonoPrevio, alAgendar }: { medico: MedicoVinculado; telefonoPrevio: string; alAgendar: () => void }) {
+function Reservar({ medico, telefonoGuardado, alGuardarTelefono, alAgendar }: { medico: MedicoVinculado; telefonoGuardado: string; alGuardarTelefono: (t: string) => void; alAgendar: () => void }) {
   const [dias, setDias] = useState<Dia[] | null>(null);
   const [fecha, setFecha] = useState<string | null>(null);
   const [hora, setHora] = useState<string | null>(null);
   const [modalidad, setModalidad] = useState<Modalidad>("presencial");
   const [motivo, setMotivo] = useState("");
-  const [telefono, setTelefono] = useState<string | null>(null);
+  const [telefono, setTelefono] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
-  const tel = telefono ?? telefonoPrevio;
+  const tieneTelefono = telefonoGuardado.length === 10;
+  const tel = tieneTelefono ? telefonoGuardado : telefono;
 
   const cargar = useCallback(
     () =>
@@ -173,6 +176,11 @@ function Reservar({ medico, telefonoPrevio, alAgendar }: { medico: MedicoVincula
                 if (tel.replace(/\D/g, "").length !== 10) return setError("Escribe tu WhatsApp a 10 dígitos para avisarte cuando se confirme.");
                 setCargando(true);
                 try {
+                  // La primera vez se guarda en su cuenta: ya no se le vuelve a preguntar.
+                  if (!tieneTelefono) {
+                    await guardarMiTelefono(tel).catch(() => {});
+                    alGuardarTelefono(tel.replace(/\D/g, ""));
+                  }
                   const id = await solicitarCita({ medicoId: medico.medico_id, inicio: hora, modalidad, motivo: motivo.trim(), telefono: tel });
                   const r = await avisarCita(id, "solicitada");
                   setExito(
@@ -205,10 +213,23 @@ function Reservar({ medico, telefonoPrevio, alAgendar }: { medico: MedicoVincula
                   ))}
                 </div>
               </div>
-              <label className="text-sm font-medium">
-                Tu WhatsApp
-                <input inputMode="tel" required value={tel} maxLength={14} onChange={(e) => setTelefono(e.target.value)} placeholder="33 1234 5678" className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
-              </label>
+              {tieneTelefono ? (
+                <div className="text-sm font-medium">
+                  Tu WhatsApp
+                  <p className="mt-1 flex h-10 items-center gap-2 font-normal text-muted-foreground">
+                    {telefonoGuardado.replace(/(\d{2})(\d{4})(\d{4})/, "$1 $2 $3")} ·{" "}
+                    <Link href="/cuenta" className="font-semibold text-primary">
+                      Cambiar
+                    </Link>
+                  </p>
+                </div>
+              ) : (
+                <label className="text-sm font-medium">
+                  Tu WhatsApp
+                  <input inputMode="tel" required value={tel} maxLength={14} onChange={(e) => setTelefono(e.target.value)} placeholder="33 1234 5678" className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">Lo guardamos en tu cuenta para tus próximas citas.</span>
+                </label>
+              )}
               <label className="text-sm font-medium">
                 Motivo (opcional)
                 <input value={motivo} maxLength={300} onChange={(e) => setMotivo(e.target.value)} placeholder="p. ej. seguimiento de mi plan" className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />

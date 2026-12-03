@@ -64,11 +64,11 @@ export async function POST(request: Request) {
     admin.from("medicos").select("nombre, telefono_whatsapp").eq("user_id", cita.medico_id).maybeSingle<{ nombre: string; telefono_whatsapp: string | null }>(),
     admin.from("expedientes").select("perfil").eq("user_id", cita.paciente_id).maybeSingle<{ perfil: { nombre?: string } | null }>(),
   ]);
-  let nombrePaciente = exp?.perfil?.nombre?.trim();
-  if (!nombrePaciente) {
-    const { data: u } = await admin.auth.admin.getUserById(cita.paciente_id);
-    nombrePaciente = (u.user?.user_metadata?.nombre as string | undefined) ?? u.user?.email?.split("@")[0] ?? "Tu paciente";
-  }
+  const { data: u } = await admin.auth.admin.getUserById(cita.paciente_id);
+  const meta = (u.user?.user_metadata ?? {}) as { nombre?: string; full_name?: string; telefono?: string };
+  const nombrePaciente = exp?.perfil?.nombre?.trim() || meta.nombre || meta.full_name || u.user?.email?.split("@")[0] || "Tu paciente";
+  // WhatsApp del paciente: el de la cita o, si no, el de su perfil.
+  cita.telefono_paciente = cita.telefono_paciente || meta.telefono || null;
   const nombreMedico = medico?.nombre ?? "Tu especialista";
   const origen = new URL(request.url).origin;
   const fecha = cuando(cita.inicio);

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CloudCheck, CloudUpload, LogOut, Trash2 } from "lucide-react";
 import { Boton, Card, Cargando, Confirmar, PageHeader } from "@/components/kit";
+import { ContactoCuenta } from "@/components/contacto-cuenta";
 import { useRol } from "@/lib/clinica";
 import { cerrarSesion, eliminarCuenta, mensajeError, useNube } from "@/lib/nube";
 import { cn } from "@/lib/utils";
@@ -15,8 +16,8 @@ export default function CuentaPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader
         eyebrow="Tu cuenta"
-        title="Tus datos en la nube"
-        description="Tus datos se guardan solos en tu cuenta cada vez que haces un cambio."
+        title="Mi cuenta"
+        description="Tu sesión, tus datos de contacto y el respaldo de tu información en la nube."
       />
       {nube.usuario ? <Conectado /> : <Cargando />}
     </div>
@@ -65,6 +66,7 @@ function Conectado() {
           <LogOut className="size-4" aria-hidden /> Cerrar sesión
         </Boton>
       </Card>
+      {!rol.medico && <ContactoCuenta />}
       {rol.medico ? (
         <Card>
           <h2 className="font-semibold">Eliminar mi cuenta</h2>

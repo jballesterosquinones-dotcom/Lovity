@@ -598,7 +598,7 @@ function HorariosReserva({ medicoId, alGuardar }: { medicoId: string; alGuardar:
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
         <span>
           <span className="block font-semibold">Tu horario de atención</span>
-          <span className="block text-sm text-muted-foreground">Tus pacientes vinculados ven estos espacios (menos tus citas y bloqueos) y te solicitan cita presencial o por videoconsulta.</span>
+          <span className="block text-sm text-muted-foreground">Tus pacientes vinculados ven estos espacios (menos tus citas y bloqueos) y te solicitan citas de 30 minutos, presenciales o por videoconsulta.</span>
         </span>
         <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
       </summary>
@@ -616,13 +616,6 @@ function HorariosReserva({ medicoId, alGuardar }: { medicoId: string; alGuardar:
                       <input type="time" step={900} className={CAMPO_CHICO} value={b.hora_inicio} onChange={(e) => cambiar(i, { hora_inicio: e.target.value })} aria-label="Desde" />
                       <span>a</span>
                       <input type="time" step={900} className={CAMPO_CHICO} value={b.hora_fin} onChange={(e) => cambiar(i, { hora_fin: e.target.value })} aria-label="Hasta" />
-                      <select className={CAMPO_CHICO} value={b.duracion_min} onChange={(e) => cambiar(i, { duracion_min: Number(e.target.value) })} aria-label="Duración de cada consulta">
-                        {[15, 20, 30, 45, 60].map((m) => (
-                          <option key={m} value={m}>
-                            {m} min por consulta
-                          </option>
-                        ))}
-                      </select>
                       <button type="button" aria-label="Quitar horario" className="grid size-10 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-risk" onClick={() => setBloques(bloques.filter((_, j) => j !== i))}>
                         <Trash2 className="size-4" aria-hidden />
                       </button>

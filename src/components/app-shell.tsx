@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import Image from "next/image";
 import { BriefcaseMedical, Camera, CloudCheck, CloudUpload, HeartHandshake, ShieldCheck, UserRound, Video } from "lucide-react";
 import { importarCapturasClinicas } from "@/lib/evolucion";
+import { AvisoCita, cuandoEs, useProximaCita } from "@/components/aviso-cita";
 import { iniciarNube, useNube } from "@/lib/nube";
 import { BotonCerrarSesion } from "@/components/cerrar-sesion";
 import { inicioDeRol } from "@/components/admin-shell";
@@ -95,6 +96,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (uidCargado) void importarCapturasClinicas().catch(() => 0);
   }, [uidCargado]);
+  // Próxima cita: aviso destacado en todas las pantallas y marca en el botón de Inicio.
+  const { proxima, ahora } = useProximaCita(Boolean(uidCargado));
+  const enSalaOConsultas = pathname.startsWith("/consulta");
+  const marcaInicio = (href: string) =>
+    href === "/inicio" && proxima ? (
+      <span className={cn("absolute grid min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] leading-4 font-bold text-espresso", proxima.cita.estado === "solicitada" && "bg-gold/70")} aria-label="Tienes una cita próxima">
+        1
+      </span>
+    ) : null;
 
   return (
     <div className="min-h-dvh md:flex">
@@ -119,6 +129,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {active && <span className="absolute inset-y-2 left-0 w-0.5 rounded-full bg-sidebar-accent" aria-hidden />}
                 <Icon className={cn("size-[18px]", active && "text-sidebar-accent")} aria-hidden />
                 {label}
+                {href === "/inicio" && proxima && (
+                  <span className="ml-auto rounded-full bg-gold px-2 py-0.5 text-[10px] font-bold text-espresso">{proxima.cita.estado === "solicitada" ? "Cita por confirmar" : `Cita ${cuandoCorto(proxima.cita.inicio, ahora)}`}</span>
+                )}
               </Link>
             );
           })}
@@ -165,6 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 animate-entrada px-5 pt-8 pb-32 md:px-10 md:pt-14 md:pb-16" key={pathname}>
+        {proxima && !enSalaOConsultas && <AvisoCita proxima={proxima} ahora={ahora} />}
         {children}
       </main>
 
@@ -186,7 +200,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             >
               {active && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-primary" aria-hidden />}
-              <Icon className={cn("size-5", active && "text-primary")} aria-hidden />
+              <span className="relative">
+                <Icon className={cn("size-5", active && "text-primary")} aria-hidden />
+                <span className="-top-1.5 -right-2.5 absolute">{marcaInicio(href)}</span>
+              </span>
               {corto ?? label}
             </Link>
           );
@@ -194,4 +211,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
     </div>
   );
+}
+
+/** "hoy", "mañana" o "vie 4" para la marca del menú. */
+function cuandoCorto(iso: string, ahora: number) {
+  const { etiqueta, pronto } = cuandoEs(iso, ahora);
+  return pronto ? etiqueta.toLowerCase() : new Date(iso).toLocaleDateString("es-MX", { timeZone: "America/Mexico_City", weekday: "short", day: "numeric" });
 }

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarPlus, ChevronRight, HeartHandshake, Hourglass } from "lucide-react";
-import { fechaMx, horaMx, misCitas, type Cita } from "@/lib/agenda";
+import { CalendarPlus, ChevronRight, HeartHandshake } from "lucide-react";
+import { misCitas, type Cita } from "@/lib/agenda";
 import { misMedicos, type MedicoVinculado } from "@/lib/clinica";
 import { useNube } from "@/lib/nube";
 import { cn } from "@/lib/utils";
@@ -32,20 +32,15 @@ export function TarjetaEspecialistaInicio({ className }: { className?: string })
     };
   }, [conSesion]);
 
-  if (!estado) return null;
-  const { medicos, proxima } = estado;
-  const nombre = (id: string) => medicos.find((m) => m.medico_id === id)?.nombre ?? "tu especialista";
+  // La próxima cita ya se anuncia arriba de todas las pantallas (AvisoCita): aquí no se repite.
+  if (!estado || estado.proxima) return null;
+  const { medicos } = estado;
 
   let href = "/mi-medico";
   let Icono = HeartHandshake;
   let titulo = "Elige a tu especialista";
   let detalle = "Vincúlate con un especialista de Lovity para que vea tu información, te dé seguimiento y agendes tus citas.";
-  if (proxima) {
-    href = "/consultas";
-    Icono = proxima.estado === "solicitada" ? Hourglass : CalendarPlus;
-    titulo = `${proxima.estado === "solicitada" ? "Cita por confirmar" : "Tu próxima cita"} con ${nombre(proxima.medico_id)}`;
-    detalle = `${fechaMx(proxima.inicio)} a las ${horaMx(proxima.inicio)} · ${proxima.modalidad === "presencial" ? "presencial" : "videoconsulta"}`;
-  } else if (medicos.length) {
+  if (medicos.length) {
     href = "/consultas";
     Icono = CalendarPlus;
     titulo = `Agenda tu cita con ${medicos[0].nombre}`;

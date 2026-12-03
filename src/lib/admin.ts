@@ -32,7 +32,7 @@ export type MedicoRed = {
   pacientes: number;
   citas_proximas: number;
 };
-export type ResultadoAlta = { codigo: string; nuevo: boolean; enlace: string | null };
+export type ResultadoAlta = { codigo: string; nuevo: boolean; contrasena: string | null };
 
 function datos<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw r.error;

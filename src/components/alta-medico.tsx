@@ -78,24 +78,29 @@ export function AltaMedico({
 
 function ResultadoAltaCard({ resultado, nombre, correo, telefono, alCerrar }: { resultado: ResultadoAlta; nombre: string; correo: string; telefono?: string | null; alCerrar: () => void }) {
   const [copiado, setCopiado] = useState(false);
-  const portal = `${window.location.origin}/entrar?modo=entrar`;
-  const mensaje = resultado.enlace
-    ? `Hola ${nombre}, bienvenido(a) a la red EleviaMD. Activa tu cuenta eligiendo tu contraseña en este enlace (es de un solo uso): ${resultado.enlace}\n\nDespués entra al portal médico en ${portal} con tu correo ${correo}. Si tu correo es de Gmail también puedes usar "Continuar con Google". Tu código para invitar pacientes es ${resultado.codigo}.`
-    : `Hola ${nombre}, ya estás dado(a) de alta en la red EleviaMD. Entra al portal médico en ${portal} con tu cuenta de siempre (${correo}). Tu código para invitar pacientes es ${resultado.codigo}.`;
+  const portal = `${window.location.origin}/entrar?modo=especialista`;
+  const mensaje = resultado.contrasena
+    ? `Hola ${nombre}, bienvenido(a) a la red de especialistas de Lovity.\n\nEntra al portal de especialistas en ${portal} (botón «Soy especialista Lovity»):\n• Usuario: ${correo}\n• Contraseña: ${resultado.contrasena}\n\nTu código para invitar pacientes es ${resultado.codigo}. Por seguridad, no compartas tu contraseña.`
+    : `Hola ${nombre}, ya estás dado(a) de alta en la red de especialistas de Lovity. Entra al portal de especialistas en ${portal} con tu cuenta de siempre (${correo}). Tu código para invitar pacientes es ${resultado.codigo}.`;
   const whatsapp = telefono ? `https://wa.me/52${telefono.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(mensaje)}` : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
 
   return (
     <Card className="border-ok/40 bg-ok-soft/40">
       <p className="flex items-center gap-2 font-semibold text-ok">
-        <Check className="size-5" aria-hidden /> {nombre} ya es médico de la red
+        <Check className="size-5" aria-hidden /> {nombre} ya es especialista de la red
       </p>
       <p className="mt-3 text-sm">
         Código para invitar pacientes: <span className="font-mono text-lg font-semibold tracking-[0.2em] text-primary">{resultado.codigo}</span>
       </p>
       <p className="mt-3 text-sm text-muted-foreground">
-        {resultado.enlace
-          ? "Se creó su cuenta. Envíale este mensaje con su enlace de activación (de un solo uso) para que elija su contraseña."
-          : "Ya tenía cuenta: solo necesita entrar con su correo de siempre."}
+        {resultado.contrasena ? (
+          <>
+            Se creó su cuenta. Usuario: <b>{correo}</b> · Contraseña: <b className="font-mono">{resultado.contrasena}</b>. Envíale este mensaje; la
+            contraseña no se vuelve a mostrar.
+          </>
+        ) : (
+          "Ya tenía cuenta: solo necesita entrar con su correo de siempre."
+        )}
       </p>
       <p className="mt-3 max-h-40 overflow-y-auto rounded-xl bg-card px-4 py-3 text-xs whitespace-pre-wrap">{mensaje}</p>
       <div className="mt-4 flex flex-wrap gap-3">

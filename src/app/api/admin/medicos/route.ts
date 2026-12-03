@@ -1,15 +1,22 @@
+import { randomInt } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { usuarioDeSesion } from "@/lib/ia-servidor";
 
 /**
  * Médicos de la red para Dirección y Ventas: lista (GET), alta (POST) y baja definitiva (DELETE).
  *
- * Alta de un médico en la red. Si el correo aún no tiene cuenta, la crea y devuelve un enlace
- * de activación para que el médico elija su contraseña; el administrador se lo comparte (aún no hay correo propio).
- * También puede entrar con Google si su correo es de Google.
+ * Alta de un médico en la red. Si el correo aún no tiene cuenta, la crea con una contraseña generada y la devuelve
+ * para que el administrador entregue usuario (correo) y contraseña al especialista, que entra por «Soy especialista».
  */
 
 type Alta = { correo?: string; nombre?: string; especialidad?: string; cedula?: string; solicitud?: string };
+
+/** Contraseña fácil de dictar y difícil de adivinar (sin letras ni números que se confundan): Lov-XXXX-XXXX. */
+function contrasenaTemporal() {
+  const letras = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  const bloque = () => Array.from({ length: 4 }, () => letras[randomInt(letras.length)]).join("");
+  return `Lov-${bloque()}-${bloque()}`;
+}
 
 const texto = (x: unknown, min: number, max: number) => (typeof x === "string" && x.trim().length >= min && x.trim().length <= max ? x.trim() : null);
 
@@ -105,8 +112,9 @@ export async function POST(request: Request) {
     let usuario = await buscarUsuario(admin, correo);
     if (usuario && dadoDeBaja(usuario)) return Response.json({ error: "Esa cuenta fue dada de baja y ya no puede volver a entrar." }, { status: 409 });
     const nuevo = !usuario;
+    const contrasena = nuevo ? contrasenaTemporal() : null;
     if (!usuario) {
-      const { data, error } = await admin.auth.admin.createUser({ email: correo, email_confirm: true, user_metadata: { full_name: nombre } });
+      const { data, error } = await admin.auth.admin.createUser({ email: correo, password: contrasena!, email_confirm: true, user_metadata: { full_name: nombre } });
       if (error) throw error;
       usuario = data.user;
     }
@@ -120,15 +128,8 @@ export async function POST(request: Request) {
 
     if (typeof b.solicitud === "string" && /^[0-9a-f-]{36}$/.test(b.solicitud)) await admin.from("leads").update({ status: "aprobado" }).eq("id", b.solicitud);
 
-    // Enlace de un solo uso para que elija su contraseña (no se envía por correo: lo comparte el administrador).
-    let enlace: string | null = null;
-    if (nuevo) {
-      const origen = new URL(request.url).origin;
-      const { data: link, error: errorLink } = await admin.auth.admin.generateLink({ type: "recovery", email: correo, options: { redirectTo: `${origen}/entrar/nueva-contrasena` } });
-      if (errorLink) throw errorLink;
-      enlace = link.properties.action_link;
-    }
-    return Response.json({ codigo: medico.codigo, nuevo, enlace });
+    // La contraseña solo se devuelve en esta respuesta: no se guarda en ningún otro lado.
+    return Response.json({ codigo: medico.codigo, nuevo, contrasena });
   } catch (e) {
     console.error("alta médico", e instanceof Error ? e.message : e);
     return Response.json({ error: "No se pudo dar de alta al médico." }, { status: 500 });

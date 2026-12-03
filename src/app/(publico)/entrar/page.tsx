@@ -1,14 +1,14 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CloudCheck, Lock, ShieldCheck, Smartphone, Sparkles, UserPlus, LogIn } from "lucide-react";
+import { CloudCheck, Lock, ShieldCheck, Smartphone, Sparkles, Stethoscope, UserPlus, LogIn } from "lucide-react";
 import { Acceso } from "@/components/acceso";
 import { inicioDeRol } from "@/components/admin-shell";
 import { precioPlan } from "@/components/planes";
 import { plans } from "@/content/site";
 import { useRol } from "@/lib/clinica";
-import { useNube } from "@/lib/nube";
+import { cerrarSesion, useNube } from "@/lib/nube";
 import { cn } from "@/lib/utils";
 
 export default function EntrarPage() {
@@ -42,7 +42,10 @@ function Contenido() {
   const nube = useNube();
   const router = useRouter();
   const params = useSearchParams();
-  const modo = params.get("modo") === "entrar" ? "entrar" : "crear";
+  const pedido = params.get("modo");
+  const especialista = pedido === "especialista";
+  const modo = pedido === "entrar" || especialista ? "entrar" : "crear";
+  const [sinAcceso, setSinAcceso] = useState(false);
   // Solo rutas internas ("//otro-sitio" también sería externa), para no redirigir a otro sitio.
   const pedida = params.get("siguiente") ?? "";
   const interna = /^\/(?![/\\])/.test(pedida) ? pedida : null;
@@ -51,12 +54,25 @@ function Contenido() {
 
   // Con sesión: a donde iba la persona; si no pidió nada, administradores y médicos van a su panel y los pacientes a su app.
   useEffect(() => {
-    if (!nube.listo || !nube.usuario || (!interna && !rol.cargado)) return;
+    if (!nube.listo || !nube.usuario) return;
+    if (especialista) {
+      // Por «Soy especialista» solo entran médicos y equipo dados de alta por el administrador.
+      if (!rol.cargado) return;
+      if (!rol.medico && !rol.equipo) {
+        // Se cierra la sesión y después se avisa (el aviso queda aunque ya no haya sesión).
+        void cerrarSesion().then(() => setSinAcceso(true));
+        return;
+      }
+      router.replace(rol.equipo ? inicioDeRol(rol.equipo) : "/medico");
+      return;
+    }
+    if (!interna && !rol.cargado) return;
     router.replace(interna ?? (rol.equipo ? inicioDeRol(rol.equipo) : rol.medico ? "/medico" : "/inicio"));
-  }, [nube.listo, nube.usuario, router, interna, rol.cargado, rol.medico, rol.equipo]);
+  }, [nube.listo, nube.usuario, router, interna, especialista, rol.cargado, rol.medico, rol.equipo]);
 
   // Cambiar de pestaña conserva a dónde iba la persona.
-  const cambiarModo = (m: "crear" | "entrar") => {
+  const cambiarModo = (m: "crear" | "entrar" | "especialista") => {
+    setSinAcceso(false);
     const q = new URLSearchParams(params.toString());
     q.set("modo", m);
     router.replace(`/entrar?${q.toString()}`, { scroll: false });
@@ -103,9 +119,9 @@ function Contenido() {
       <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-start">
         <div className="relative hidden overflow-hidden rounded-3xl bg-sidebar p-8 text-white md:p-10 lg:block">
           <div className="pointer-events-none absolute -top-20 -right-20 size-72 rounded-full bg-sidebar-accent/20 blur-3xl" aria-hidden />
-          <p className="relative text-xs font-semibold tracking-[0.14em] text-sidebar-accent uppercase">{crear ? "Crea tu cuenta" : "Hola de nuevo"}</p>
+          <p className="relative text-xs font-semibold tracking-[0.14em] text-sidebar-accent uppercase">{especialista ? "Portal de especialistas" : crear ? "Crea tu cuenta" : "Hola de nuevo"}</p>
           <h1 className="relative mt-3 font-heading text-4xl leading-[1.08] font-medium tracking-tight">
-            {crear ? "Empieza a entender tu salud." : "Qué gusto verte otra vez."}
+            {especialista ? "Acompaña a tus pacientes desde un solo lugar." : crear ? "Empieza a entender tu salud." : "Qué gusto verte otra vez."}
           </h1>
           <ul className="relative mt-8 space-y-4">
             {BENEFICIOS.map(({ icon: Icon, texto }) => (
@@ -126,7 +142,7 @@ function Contenido() {
                 { m: "entrar", Icono: LogIn, titulo: "Ya tengo cuenta", detalle: "Iniciar sesión" },
               ] as const
             ).map(({ m, Icono, titulo, detalle }) => {
-              const activo = modo === m;
+              const activo = !especialista && modo === m;
               return (
                 <button
                   key={m}
@@ -149,10 +165,45 @@ function Contenido() {
             })}
           </div>
 
-          <h2 className="mt-8 mb-4 font-heading text-2xl font-medium">
-            {crear ? (compra ? "Crea tu cuenta para continuar" : "Crea tu cuenta gratis") : compra ? "Inicia sesión para continuar" : "Inicia sesión"}
+          {/* Acceso aparte para especialistas autorizados */}
+          <button
+            type="button"
+            onClick={() => cambiarModo("especialista")}
+            aria-pressed={especialista}
+            className={cn(
+              "mt-3 flex w-full items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition",
+              especialista ? "border-sidebar bg-sidebar text-white shadow-md" : "border-dashed border-border bg-card hover:border-primary/40",
+            )}
+          >
+            <Stethoscope className={cn("size-6 shrink-0", especialista ? "text-sidebar-accent" : "text-primary")} aria-hidden />
+            <span>
+              <span className="block text-base font-semibold leading-tight">Soy especialista Lovity</span>
+              <span className={cn("block text-sm", especialista ? "text-white/70" : "text-muted-foreground")}>Médicos y nutriólogos autorizados</span>
+            </span>
+          </button>
+
+          <h2 className="mt-8 mb-2 font-heading text-2xl font-medium">
+            {especialista ? "Acceso para especialistas" : crear ? (compra ? "Crea tu cuenta para continuar" : "Crea tu cuenta gratis") : compra ? "Inicia sesión para continuar" : "Inicia sesión"}
           </h2>
+          {especialista && (
+            <p className="mb-4 text-sm text-muted-foreground">
+              Entra con el usuario y la contraseña que te entregó Lovity. Si aún no tienes acceso,{" "}
+              <a href="/profesionales" className="font-semibold text-primary hover:underline">
+                solicítalo aquí
+              </a>
+              .
+            </p>
+          )}
+          {sinAcceso && (
+            <p role="alert" className="mb-4 rounded-xl bg-risk-soft px-4 py-3 text-sm text-risk">
+              Esta cuenta no tiene acceso de especialista. Si eres paciente, entra por «Ya tengo cuenta». Si eres especialista, pide tu acceso al
+              administrador de Lovity.
+            </p>
+          )}
+          {!especialista && <div className="mb-4" />}
           <Acceso
+            key={especialista ? "especialista" : modo}
+            soloEntrar={especialista}
             modo={modo}
             alCambiarModo={cambiarModo}
             datosRegistro={

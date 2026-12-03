@@ -25,12 +25,15 @@ export function Acceso({
   modo: modoControlado,
   alCambiarModo,
   datosRegistro,
+  soloEntrar = false,
 }: {
   modoInicial?: Modo;
   modo?: Modo;
   alCambiarModo?: (m: Modo) => void;
   /** Se guardan en la cuenta nueva y aparecen en el correo de confirmación. */
   datosRegistro?: Record<string, string>;
+  /** Acceso de especialistas: solo iniciar sesión con usuario y contraseña (sin crear cuenta ni Google). */
+  soloEntrar?: boolean;
 }) {
   const [acepta, setAcepta] = useState(() => !!consentimientoLocal());
   const [modoPropio, setModoPropio] = useState<Modo>(modoInicial);
@@ -149,7 +152,7 @@ export function Acceso({
         )}
       </form>
 
-      {google && (
+      {google && !soloEntrar && (
         <div className="mt-5 space-y-4">
           <div className="flex items-center gap-3 text-xs text-muted-foreground">
             <span className="h-px flex-1 bg-border" /> o <span className="h-px flex-1 bg-border" />
@@ -167,12 +170,14 @@ export function Acceso({
         </div>
       )}
 
+      {!soloEntrar && (
       <p className="mt-6 border-t pt-5 text-center text-sm text-muted-foreground">
         {crear ? "¿Ya tienes cuenta? " : "¿Es tu primera vez? "}
         <button type="button" className="font-semibold text-primary hover:underline" onClick={() => cambiarModo(crear ? "entrar" : "crear")}>
           {crear ? "Inicia sesión" : "Crea tu cuenta"}
         </button>
       </p>
+      )}
     </Card>
   );
 }

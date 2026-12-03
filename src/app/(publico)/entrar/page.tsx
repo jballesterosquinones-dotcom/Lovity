@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CloudCheck, Lock, ShieldCheck, Smartphone, Sparkles, Stethoscope, UserPlus, LogIn } from "lucide-react";
+import { CalendarDays, ClipboardList, CloudCheck, FileHeart, Lock, ShieldCheck, Smartphone, Sparkles, Stethoscope, UserPlus, LogIn } from "lucide-react";
 import { Acceso } from "@/components/acceso";
 import { inicioDeRol } from "@/components/admin-shell";
 import { precioPlan } from "@/components/planes";
@@ -24,6 +24,13 @@ const BENEFICIOS = [
   { icon: CloudCheck, texto: "Tus datos respaldados: no los pierdes si cambias de celular." },
   { icon: Smartphone, texto: "Entra desde tu celular o tu compu y ve lo mismo." },
   { icon: ShieldCheck, texto: "Solo tú puedes ver tu información. No la vendemos ni la compartimos." },
+];
+
+const BENEFICIOS_ESPECIALISTA = [
+  { icon: FileHeart, texto: "El expediente de los pacientes que te autorizaron: estudios, composición corporal y avance." },
+  { icon: ClipboardList, texto: "Notas clínicas e indicaciones que tu paciente ve en su app." },
+  { icon: CalendarDays, texto: "Tu agenda y tus videoconsultas en el mismo lugar." },
+  { icon: ShieldCheck, texto: "Acceso solo con el usuario autorizado por Lovity." },
 ];
 
 const pesos = (n: number) => n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
@@ -124,7 +131,7 @@ function Contenido() {
             {especialista ? "Acompaña a tus pacientes desde un solo lugar." : crear ? "Empieza a entender tu salud." : "Qué gusto verte otra vez."}
           </h1>
           <ul className="relative mt-8 space-y-4">
-            {BENEFICIOS.map(({ icon: Icon, texto }) => (
+            {(especialista ? BENEFICIOS_ESPECIALISTA : BENEFICIOS).map(({ icon: Icon, texto }) => (
               <li key={texto} className="flex gap-3 text-[15px] text-sidebar-foreground">
                 <Icon className="mt-0.5 size-5 shrink-0 text-sidebar-accent" aria-hidden />
                 {texto}

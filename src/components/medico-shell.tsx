@@ -4,7 +4,7 @@ import { NOMBRE_AREA } from "@/data/nutricion-clinica";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, LayoutDashboard, QrCode, ShieldAlert, ShieldCheck, Smartphone } from "lucide-react";
+import { CalendarDays, LayoutDashboard, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
 import { BotonCerrarSesion } from "@/components/cerrar-sesion";
 import { BotonLink, Card } from "@/components/kit";
 import { inicioDeRol } from "@/components/admin-shell";
@@ -39,7 +39,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
           <ShieldAlert className="mx-auto size-8 text-primary" aria-hidden />
           <h1 className="mt-4 font-heading text-2xl font-medium">Portal exclusivo para médicos de la red</h1>
           <p className="mt-3 text-sm text-muted-foreground">
-            Tu cuenta aún no está dada de alta como médico. Si quieres unirte a la red EleviaMD, envía tu solicitud y te contactaremos.
+            Tu cuenta aún no está dada de alta como médico. Si quieres unirte a la red Lovity, envía tu solicitud y te contactaremos.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <BotonLink href="/#medicos">Solicitar afiliación</BotonLink>
@@ -74,10 +74,6 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-          <Link href="/inicio" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-white/[0.04] hover:text-white">
-            <Smartphone className="size-[18px]" aria-hidden />
-            Mi app de paciente
-          </Link>
           {rol.equipo && (
             <Link href={inicioDeRol(rol.equipo)} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-white/[0.04] hover:text-white">
               <ShieldCheck className="size-[18px]" aria-hidden />

@@ -547,7 +547,7 @@ function Indicaciones({
                 </form>
               ) : (
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {i.estado === "activa" && (
+                  {i.estado === "activa" && TIPOS_INDICACION.find((t) => t.id === i.tipo)?.conDosis && (
                     <Boton variant="secondary" onClick={() => setAjuste({ id: i.id, dosis: i.dosis })}>
                       Ajustar dosis
                     </Boton>

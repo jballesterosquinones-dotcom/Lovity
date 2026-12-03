@@ -1,5 +1,6 @@
 "use client";
 
+import { NOMBRE_AREA, type Area } from "@/data/nutricion-clinica";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Boton, Card, Cargando, Confirmar, PageHeader, SeccionTitulo } from "@/components/kit";
 import { cambiarActivo, darDeBajaMedico, medicosRed, type MedicoRed } from "@/lib/admin";
@@ -60,7 +61,7 @@ export default function MedicosRedPage() {
               <div className="min-w-56 flex-1">
                 <p className="font-semibold">{m.nombre}</p>
                 <p className="text-sm text-muted-foreground">
-                  {m.especialidad} · Céd. {m.cedula} · {m.correo}
+                  {NOMBRE_AREA[m.area as Area] ?? "Medicina"} · {m.especialidad} · Céd. {m.cedula} · {m.correo}
                 </p>
               </div>
               <p className="text-sm">

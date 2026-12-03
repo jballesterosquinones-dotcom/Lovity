@@ -18,7 +18,7 @@ export type Solicitud = {
   status: EstadoSolicitud;
   nota_admin: string;
 };
-export type MedicoRed = {
+export type MedicoRed = { area?: string;
   user_id: string;
   nombre: string;
   especialidad: string;
@@ -69,7 +69,7 @@ export async function cambiarActivo(userId: string, activo: boolean) {
   datos(await cliente().from("medicos").update({ activo }).eq("user_id", userId));
 }
 
-export async function darDeAltaMedico(alta: { correo: string; nombre: string; especialidad: string; cedula: string; solicitud?: string }): Promise<ResultadoAlta> {
+export async function darDeAltaMedico(alta: { correo: string; nombre: string; especialidad: string; cedula: string; area: string; solicitud?: string }): Promise<ResultadoAlta> {
   const token = await tokenDeSesion();
   const r = await fetch("/api/admin/medicos", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(alta) }).catch(() => null);
   if (!r) throw new Error("Sin conexión. Revisa tu internet e intenta de nuevo.");

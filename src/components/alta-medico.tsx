@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
 import { Boton, Card } from "@/components/kit";
+import { AREAS, type Area } from "@/data/nutricion-clinica";
 import { darDeAltaMedico, type ResultadoAlta } from "@/lib/admin";
 
 const CAMPO = "mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -19,7 +20,7 @@ export function AltaMedico({
   alTerminar: () => void;
   alCancelar?: () => void;
 }) {
-  const [form, setForm] = useState({ correo: inicial?.correo ?? "", nombre: inicial?.nombre ?? "", especialidad: inicial?.especialidad ?? "", cedula: "" });
+  const [form, setForm] = useState({ correo: inicial?.correo ?? "", nombre: inicial?.nombre ?? "", especialidad: inicial?.especialidad ?? "", cedula: "", area: (/nutri/i.test(inicial?.especialidad ?? "") ? "nutricion" : "medicina_general") as Area });
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoAlta | null>(null);
@@ -51,7 +52,18 @@ export function AltaMedico({
         <input required type="email" className={CAMPO} value={form.correo} onChange={(e) => setForm({ ...form, correo: e.target.value })} />
       </label>
       <label className="text-sm">
-        Especialidad
+        Tipo de profesional
+        <select required className={CAMPO} value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value as Area })}>
+          {AREAS.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.nombre}
+            </option>
+          ))}
+        </select>
+        <span className="mt-1 block text-xs text-muted-foreground">Define qué puede indicar: nutrición no receta medicamentos ni péptidos.</span>
+      </label>
+      <label className="text-sm">
+        Especialidad (como aparecerá)
         <input required minLength={3} maxLength={80} className={CAMPO} value={form.especialidad} onChange={(e) => setForm({ ...form, especialidad: e.target.value })} />
       </label>
       <label className="text-sm">

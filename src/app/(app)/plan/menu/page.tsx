@@ -24,6 +24,9 @@ import {
   type Restricciones,
   type TiempoId,
 } from "@/lib/menu";
+import { VistaDieta } from "@/components/plan-alimentacion";
+import type { Dieta } from "@/data/nutricion-clinica";
+import { miDieta } from "@/lib/clinica";
 import { crearMenuConIA, pedirCambioIA, type ResultadoIA } from "@/lib/menu-ia";
 import { crearContexto, type Contexto } from "@/lib/motor";
 import { guardarMenu, useDatos } from "@/lib/store";
@@ -82,6 +85,17 @@ function Menu({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado | null }) {
   const [pendiente, setPendiente] = useState<ResultadoIA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  // Plan de alimentación de su nutrióloga (si lo tiene): los menús con IA lo respetan.
+  const [dieta, setDieta] = useState<Dieta | null>(null);
+  useEffect(() => {
+    let vigente = true;
+    void miDieta()
+      .then((d) => vigente && setDieta(d))
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
+  }, []);
 
   // La animación avanza mientras la IA trabaja; se queda en el último paso hasta que llega la respuesta.
   useEffect(() => {
@@ -104,7 +118,8 @@ function Menu({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado | null }) {
     return () => clearTimeout(t);
   }, [creando, pendiente]);
 
-  if (r.bloqueo)
+  // Con plan de su nutrióloga ya no aplica el «mejor con un nutriólogo».
+  if (r.bloqueo && !dieta)
     return (
       <Card className="flex gap-4">
         <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />
@@ -120,13 +135,19 @@ function Menu({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado | null }) {
     setAviso(null);
     setPendiente(null);
     setCreando(0);
-    void crearMenuConIA(ctx).then(setPendiente);
+    void crearMenuConIA(ctx, dieta).then(setPendiente);
   };
 
   if (creando >= 0) return <Creando paso={creando} />;
 
   return (
     <div className="space-y-8">
+      {dieta && (
+        <div>
+          <VistaDieta d={dieta} compacta />
+          <p className="mt-2 text-xs text-muted-foreground">Tus menús con IA respetan este plan de tu nutrióloga. Lo completo está en «Mi médico».</p>
+        </div>
+      )}
       {r.avisos.map((a) => (
         <div key={a} className="flex gap-3 rounded-2xl border border-warn/25 bg-warn-soft px-5 py-4 text-sm text-warn">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -135,7 +156,7 @@ function Menu({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado | null }) {
       ))}
       {error && <p className="rounded-2xl border border-risk/25 bg-risk-soft px-5 py-4 text-sm text-risk">{error}</p>}
       {aviso && <p className="rounded-2xl border border-dashed px-5 py-4 text-sm text-muted-foreground">{aviso}</p>}
-      {menu ? <Semana ctx={ctx} r={r} menu={menu} onCrear={crear} /> : <Portada r={r} onCrear={crear} />}
+      {menu ? <Semana ctx={ctx} r={r} menu={menu} onCrear={crear} dieta={dieta} /> : <Portada r={r} onCrear={crear} />}
     </div>
   );
 }
@@ -197,7 +218,7 @@ function Creando({ paso }: { paso: number }) {
   );
 }
 
-function Semana({ ctx, r, menu, onCrear }: { ctx: Contexto; r: Restricciones; menu: MenuGuardado; onCrear: () => void }) {
+function Semana({ ctx, r, menu, onCrear, dieta }: { ctx: Contexto; r: Restricciones; menu: MenuGuardado; onCrear: () => void; dieta: Dieta | null }) {
   const hoy = (new Date().getDay() + 6) % 7;
   const [dia, setDia] = useState(menu.semana === lunesDe() ? hoy : 0);
   const noAptas = recetasNoAptas(menu, ctx);
@@ -286,7 +307,7 @@ function Semana({ ctx, r, menu, onCrear }: { ctx: Contexto; r: Restricciones; me
         </p>
       </section>
 
-      <PedirCambios ctx={ctx} menu={menu} />
+      <PedirCambios ctx={ctx} menu={menu} dieta={dieta} />
 
       <ListaSuper menu={menu} personas={r.personas} porcion={porcion} />
 
@@ -418,7 +439,7 @@ function ListaSuper({ menu, personas, porcion }: { menu: MenuGuardado; personas:
   );
 }
 
-function PedirCambios({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado }) {
+function PedirCambios({ ctx, menu, dieta }: { ctx: Contexto; menu: MenuGuardado; dieta: Dieta | null }) {
   const [pedido, setPedido] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: "ok" | "error"; texto: string } | null>(null);
@@ -428,7 +449,7 @@ function PedirCambios({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado }) {
     if (!t || enviando) return;
     setEnviando(true);
     setMensaje(null);
-    const res = await pedirCambioIA(ctx, menu, t);
+    const res = await pedirCambioIA(ctx, menu, t, dieta);
     setEnviando(false);
     if ("error" in res) return setMensaje({ tipo: "error", texto: res.error });
     guardarMenu(res.menu);

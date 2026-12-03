@@ -8,6 +8,8 @@ import { Chat } from "@/components/chat";
 import { ControlGlucemicoMedico } from "@/components/diabetes-medico";
 import { ResumenHistoriaMedico } from "@/components/historia-tarjetas";
 import { ComposicionMedico } from "@/components/composicion-medico";
+import { AsistenteClinico, PlanAlimentacionMedico } from "@/components/practica-clinica";
+import { NOMBRE_TIPO, TIPOS_INDICACION, tiposPermitidos, type Area, type Dieta, type NuevaDieta, type TipoIndicacion } from "@/data/nutricion-clinica";
 import { Badge, Boton, Card, Cargando, Confirmar, EstadoBadge, PageHeader, SeccionTitulo } from "@/components/kit";
 import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
 import { CONDICIONES, MEDICAMENTOS } from "@/data/cuestionario";
@@ -19,6 +21,7 @@ import {
   borrarNota,
   crearIndicacion,
   crearNota,
+  dietaActivaDe,
   expedientesDe,
   indicacionesDe,
   misPacientes,
@@ -46,11 +49,15 @@ export default function ExpedientePacientePage() {
   const [datos, setDatos] = useState<(Datos & { actualizado: string }) | null>(null);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [indicaciones, setIndicaciones] = useState<Indicacion[]>([]);
+  const [dieta, setDieta] = useState<Dieta | null>(null);
+  const [borrador, setBorrador] = useState<NuevaDieta | null>(null);
+  const [prefill, setPrefill] = useState<Partial<NuevaIndicacion> | null>(null);
 
   const recargarClinica = useCallback(async () => {
-    const [n, i] = await Promise.all([notasDe(id), indicacionesDe(id)]);
+    const [n, i, d] = await Promise.all([notasDe(id), indicacionesDe(id), dietaActivaDe(id).catch(() => null)]);
     setNotas(n);
     setIndicaciones(i.filter((x) => x.medico_id === medico?.user_id));
+    setDieta(d);
   }, [id, medico?.user_id]);
 
   useEffect(() => {
@@ -98,8 +105,30 @@ export default function ExpedientePacientePage() {
       {medico && <ControlGlucemicoMedico pacienteId={id} medicoId={medico.user_id} />}
       {medico && <ComposicionMedico pacienteId={id} datos={datos} />}
       {medico && (
+        <div className="mt-10 space-y-10">
+          <AsistenteClinico
+            pacienteId={id}
+            datos={datos}
+            area={medico.area}
+            alUsarDieta={(d) => {
+              setBorrador({ ...d });
+              document.getElementById("plan-alimentacion")?.scrollIntoView({ behavior: "smooth" });
+            }}
+            alUsarSugerencia={(s) => {
+              setPrefill({ tipo: s.tipo, nombre: s.nombre, dosis: s.dosis, instrucciones: [s.frecuencia, s.motivo].filter(Boolean).join(". ") });
+              document.getElementById("indicaciones")?.scrollIntoView({ behavior: "smooth" });
+            }}
+          />
+          <div id="plan-alimentacion" className="scroll-mt-24">
+            <PlanAlimentacionMedico pacienteId={id} medicoId={medico.user_id} datos={datos} actual={dieta} borrador={borrador} alCambiar={recargarClinica} />
+          </div>
+        </div>
+      )}
+      {medico && (
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
-          <Indicaciones pacienteId={id} medicoId={medico.user_id} lista={indicaciones} alCambiar={recargarClinica} />
+          <div id="indicaciones" className="scroll-mt-24">
+            <Indicaciones pacienteId={id} medicoId={medico.user_id} area={medico.area} lista={indicaciones} alCambiar={recargarClinica} prefill={prefill} />
+          </div>
           <Notas pacienteId={id} medicoId={medico.user_id} lista={notas} alCambiar={recargarClinica} />
         </div>
       )}
@@ -332,9 +361,33 @@ const CATALOGO = [
 const VACIA: NuevaIndicacion = { tipo: "peptido", ref: "", nombre: "", dosis: "", frecuencia: "semanal", cada_dias: null, inicio: "", fin: null, instrucciones: "" };
 const CAMPO = "mt-1 w-full rounded-xl border border-input bg-card px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
 
-function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: string; medicoId: string; lista: Indicacion[]; alCambiar: () => Promise<void> }) {
+function Indicaciones({
+  pacienteId,
+  medicoId,
+  area,
+  lista,
+  alCambiar,
+  prefill,
+}: {
+  pacienteId: string;
+  medicoId: string;
+  area: Area;
+  lista: Indicacion[];
+  alCambiar: () => Promise<void>;
+  prefill: Partial<NuevaIndicacion> | null;
+}) {
+  const permitidos = tiposPermitidos(area);
   const [abierto, setAbierto] = useState(false);
-  const [form, setForm] = useState<NuevaIndicacion>({ ...VACIA, inicio: hoyISO() });
+  const [form, setForm] = useState<NuevaIndicacion>({ ...VACIA, tipo: permitidos.includes("suplemento") ? "suplemento" : permitidos[0], frecuencia: "diaria", inicio: hoyISO() });
+  // Una sugerencia nueva del asistente abre el formulario ya lleno (se recuerda la última para no repetirla).
+  const [ultimoPrefill, setUltimoPrefill] = useState<Partial<NuevaIndicacion> | null>(null);
+  if (prefill && prefill !== ultimoPrefill) {
+    setUltimoPrefill(prefill);
+    setForm({ ...VACIA, frecuencia: prefill.tipo === "estudio" ? "ocasional" : "diaria", inicio: hoyISO(), ...prefill, tipo: (prefill.tipo && permitidos.includes(prefill.tipo) ? prefill.tipo : "otro") as TipoIndicacion });
+    setAbierto(true);
+  }
+  const tipoActual = TIPOS_INDICACION.find((t) => t.id === form.tipo);
+  const conCatalogo = form.tipo === "peptido" || form.tipo === "suplemento";
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [ajuste, setAjuste] = useState<{ id: string; dosis: string } | null>(null);
@@ -356,10 +409,10 @@ function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: 
     <section>
       <div className="mb-3 flex items-center justify-between">
         <SeccionTitulo cuenta={lista.length} className="mb-0">
-          Indicaciones
+          Tratamientos e indicaciones
         </SeccionTitulo>
         <Boton variant="secondary" onClick={() => setAbierto(!abierto)}>
-          <Plus className="size-4" aria-hidden /> Nueva indicación
+          <Plus className="size-4" aria-hidden /> Nuevo tratamiento
         </Boton>
       </div>
 
@@ -377,26 +430,41 @@ function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: 
             }}
           >
             <label className="text-sm sm:col-span-2">
-              Péptido o suplemento
+              Tipo
+              <select className={CAMPO} value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as TipoIndicacion, ref: "" })}>
+                {TIPOS_INDICACION.filter((t) => permitidos.includes(t.id)).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.nombre}
+                  </option>
+                ))}
+              </select>
+              {area === "nutricion" && <span className="mt-1 block text-xs text-muted-foreground">Medicamentos y péptidos los indica personal médico.</span>}
+            </label>
+            <label className="text-sm sm:col-span-2">
+              {tipoActual?.nombre ?? "Nombre"} <span className="text-muted-foreground">· {tipoActual?.ayuda}</span>
               <input
-                list="catalogo"
+                list={conCatalogo ? "catalogo" : undefined}
                 required
+                minLength={2}
+                maxLength={120}
                 className={CAMPO}
                 value={form.nombre}
                 onChange={(e) => {
-                  const del = CATALOGO.find((c) => c.nombre === e.target.value);
-                  setForm({ ...form, nombre: e.target.value, ref: del?.ref ?? "", tipo: del?.tipo ?? form.tipo });
+                  const del = conCatalogo ? CATALOGO.find((c) => c.nombre === e.target.value && c.tipo === form.tipo) : undefined;
+                  setForm({ ...form, nombre: e.target.value, ref: del?.ref ?? "" });
                 }}
               />
-              <datalist id="catalogo">
-                {CATALOGO.map((c) => (
-                  <option key={`${c.tipo}-${c.ref}`} value={c.nombre} />
-                ))}
-              </datalist>
+              {conCatalogo && (
+                <datalist id="catalogo">
+                  {CATALOGO.filter((c) => c.tipo === form.tipo).map((c) => (
+                    <option key={`${c.tipo}-${c.ref}`} value={c.nombre} />
+                  ))}
+                </datalist>
+              )}
             </label>
             <label className="text-sm">
-              Dosis
-              <input required placeholder="p. ej. 0.25 mg" className={CAMPO} value={form.dosis} onChange={(e) => setForm({ ...form, dosis: e.target.value })} />
+              {tipoActual?.conDosis ? "Dosis" : "Detalle (opcional)"}
+              <input required={tipoActual?.conDosis} maxLength={80} placeholder={tipoActual?.conDosis ? "p. ej. 500 mg" : "p. ej. 30 min de caminata"} className={CAMPO} value={form.dosis} onChange={(e) => setForm({ ...form, dosis: e.target.value })} />
             </label>
             <label className="text-sm">
               Frecuencia
@@ -429,7 +497,7 @@ function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: 
             {error && <p className="text-sm text-risk sm:col-span-2">{error}</p>}
             <div className="flex gap-3 sm:col-span-2">
               <Boton type="submit" disabled={guardando}>
-                {guardando ? "Guardando…" : "Guardar indicación"}
+                {guardando ? "Guardando…" : "Guardar y enviar al paciente"}
               </Boton>
               <Boton variant="ghost" onClick={() => setAbierto(false)}>
                 Cancelar
@@ -440,17 +508,21 @@ function Indicaciones({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: 
       )}
 
       {lista.length === 0 && !abierto ? (
-        <Card className="text-sm text-muted-foreground">Aún no hay indicaciones. El paciente verá en su app las que agregues aquí.</Card>
+        <Card className="text-sm text-muted-foreground">Aún no hay tratamientos. El paciente verá en su app los que agregues aquí.</Card>
       ) : (
         <div className="space-y-3">
           {lista.map((i) => (
             <Card key={i.id} className={cn("p-5", i.estado !== "activa" && "opacity-70")}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold">{i.nombre}</p>
-                <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{mayuscula(i.estado)}</Badge>
+                <span className="flex gap-2">
+                  <Badge tone="neutral">{NOMBRE_TIPO[i.tipo] ?? i.tipo}</Badge>
+                  <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{mayuscula(i.estado)}</Badge>
+                </span>
               </div>
               <p className="mt-1 text-sm">
-                {i.dosis} · {textoFrecuencia(i)} · desde {fechaCorta(i.inicio)}
+                {i.dosis ? `${i.dosis} · ` : ""}
+                {textoFrecuencia(i)} · desde {fechaCorta(i.inicio)}
                 {i.fin ? ` hasta ${fechaCorta(i.fin)}` : ""}
               </p>
               {i.instrucciones && <p className="mt-2 text-sm text-muted-foreground">{i.instrucciones}</p>}

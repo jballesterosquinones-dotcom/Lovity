@@ -9,7 +9,9 @@ import { usuarioDeSesion } from "@/lib/ia-servidor";
  * para que el administrador entregue usuario (correo) y contraseña al especialista, que entra por «Soy especialista».
  */
 
-type Alta = { correo?: string; nombre?: string; especialidad?: string; cedula?: string; solicitud?: string };
+type Alta = { correo?: string; nombre?: string; especialidad?: string; cedula?: string; area?: string; solicitud?: string };
+
+const AREAS = ["nutricion", "medicina_general", "endocrinologia", "medicina_interna", "cardiologia", "medicina_deporte", "ginecologia", "otra"];
 
 /** Contraseña fácil de dictar y difícil de adivinar (sin letras ni números que se confundan): Lov-XXXX-XXXX. */
 function contrasenaTemporal() {
@@ -55,7 +57,7 @@ export async function GET(request: Request) {
   if (admin instanceof Response) return admin;
   try {
     const [{ data: medicos, error }, { data: asignaciones }, { data: citas }] = await Promise.all([
-      admin.from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo, creado").order("creado", { ascending: false }),
+      admin.from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo, area, creado").order("creado", { ascending: false }),
       admin.from("asignaciones").select("medico_id").eq("estado", "activa"),
       admin.from("citas").select("medico_id").eq("estado", "agendada").gt("inicio", new Date().toISOString()),
     ]);
@@ -105,8 +107,10 @@ export async function POST(request: Request) {
   const nombre = texto(b.nombre, 3, 120);
   const especialidad = texto(b.especialidad, 3, 80);
   const cedula = texto(b.cedula, 4, 20);
+  const area = typeof b.area === "string" && AREAS.includes(b.area) ? b.area : null;
   if (!correo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) return Response.json({ error: "Correo no válido." }, { status: 400 });
   if (!nombre || !especialidad || !cedula) return Response.json({ error: "Completa nombre, especialidad y cédula." }, { status: 400 });
+  if (!area) return Response.json({ error: "Elige el tipo de profesional." }, { status: 400 });
 
   try {
     let usuario = await buscarUsuario(admin, correo);
@@ -121,7 +125,7 @@ export async function POST(request: Request) {
 
     const { data: medico, error } = await admin
       .from("medicos")
-      .upsert({ user_id: usuario.id, nombre, especialidad, cedula, activo: true }, { onConflict: "user_id" })
+      .upsert({ user_id: usuario.id, nombre, especialidad, cedula, area, activo: true }, { onConflict: "user_id" })
       .select("codigo")
       .single<{ codigo: string }>();
     if (error) throw error;

@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanAlimentacionPaciente } from "@/components/plan-alimentacion";
+import { NOMBRE_TIPO } from "@/data/nutricion-clinica";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ShieldCheck, Stethoscope } from "lucide-react";
@@ -127,7 +129,8 @@ function Contenido() {
       )}
 
       <section className="mt-10">
-        <SeccionTitulo cuenta={activas.length}>Indicaciones de tu médico</SeccionTitulo>
+        <PlanAlimentacionPaciente nombreDe={nombreDe} />
+        <SeccionTitulo cuenta={activas.length}>Tratamientos e indicaciones</SeccionTitulo>
         {indicaciones.length ? (
           <div className="space-y-3">
             {indicaciones.map((i) => (
@@ -135,7 +138,7 @@ function Contenido() {
             ))}
           </div>
         ) : (
-          <Card className="text-sm text-muted-foreground">Cuando tu médico te indique un tratamiento, aparecerá aquí.</Card>
+          <Card className="text-sm text-muted-foreground">Cuando tu especialista te indique un tratamiento, aparecerá aquí.</Card>
         )}
       </section>
 
@@ -222,7 +225,10 @@ function IndicacionCard({ i, medico }: { i: Indicacion; medico: string }) {
   const dosisActual = enSeguimiento?.dosis.at(-1)?.cantidad;
   const ajustada = enSeguimiento && dosisActual !== i.dosis;
 
+  // Solo péptidos y suplementos se registran en «Mi progreso» (dosis y aplicaciones).
+  const seguible = i.tipo === "peptido" || i.tipo === "suplemento";
   const agregar = () => {
+    if (i.tipo !== "peptido" && i.tipo !== "suplemento") return;
     const hoy = hoyISO();
     const t: Tratamiento = {
       id: nuevoId(),
@@ -254,15 +260,19 @@ function IndicacionCard({ i, medico }: { i: Indicacion; medico: string }) {
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">{i.nombre}</p>
-        <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{i.estado}</Badge>
+        <span className="flex gap-2">
+          <Badge tone="neutral">{NOMBRE_TIPO[i.tipo] ?? i.tipo}</Badge>
+          <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{i.estado}</Badge>
+        </span>
       </div>
       <p className="mt-1 text-sm">
-        {i.dosis} · {textoFrecuencia(i)} · desde {fechaCorta(i.inicio)}
+        {i.dosis ? `${i.dosis} · ` : ""}
+        {textoFrecuencia(i)} · desde {fechaCorta(i.inicio)}
         {i.fin ? ` hasta ${fechaCorta(i.fin)}` : ""}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">Indicado por {medico}</p>
       {i.instrucciones && <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm">{i.instrucciones}</p>}
-      {i.estado === "activa" && datos && (
+      {i.estado === "activa" && datos && seguible && (
         <div className="mt-4">
           {!enSeguimiento ? (
             <Boton onClick={agregar}>Agregar a mi seguimiento</Boton>

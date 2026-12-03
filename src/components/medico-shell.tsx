@@ -1,5 +1,6 @@
 "use client";
 
+import { NOMBRE_AREA } from "@/data/nutricion-clinica";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -87,7 +88,7 @@ export function MedicoShell({ children }: { children: React.ReactNode }) {
         <div className="mt-4 shrink-0 border-t border-white/10 px-3 pt-5">
           <p className="text-sm text-white">{rol.medico.nombre}</p>
           <p className="text-xs text-sidebar-foreground/70">
-            {rol.medico.especialidad} · Céd. {rol.medico.cedula}
+            {NOMBRE_AREA[rol.medico.area] ?? rol.medico.especialidad} · Céd. {rol.medico.cedula}
           </p>
           <div className="mt-4">
             <BotonCerrarSesion />

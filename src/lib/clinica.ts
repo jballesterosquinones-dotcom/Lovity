@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cliente, useNube } from "@/lib/nube";
+import type { Area, Dieta, NuevaDieta, TipoIndicacion } from "@/data/nutricion-clinica";
 import type { Frecuencia } from "@/lib/registro";
 import type { Datos } from "@/lib/tipos";
 
@@ -10,7 +11,7 @@ import type { Datos } from "@/lib/tipos";
  * leer el expediente, las notas y las indicaciones de los pacientes que lo autorizaron con su código.
  */
 
-export type Medico = { user_id: string; nombre: string; especialidad: string; cedula: string; codigo: string; activo: boolean };
+export type Medico = { user_id: string; nombre: string; especialidad: string; cedula: string; codigo: string; activo: boolean; area: Area };
 export type RolEquipo = "direccion" | "ventas" | "almacen" | "contabilidad" | "marketing";
 export type Rol = { cargado: boolean; medico: Medico | null; admin: boolean; equipo: RolEquipo | null };
 
@@ -24,7 +25,7 @@ export type Indicacion = {
   id: string;
   medico_id: string;
   paciente_id: string;
-  tipo: "peptido" | "suplemento";
+  tipo: TipoIndicacion;
   ref: string;
   nombre: string;
   dosis: string;
@@ -57,7 +58,7 @@ export function useRol(): Rol {
     if (!uid) return;
     let vigente = true;
     void Promise.all([
-      cliente().from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo").eq("user_id", uid).maybeSingle<Medico>(),
+      cliente().from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo, area").eq("user_id", uid).maybeSingle<Medico>(),
       cliente().from("administradores").select("user_id").eq("user_id", uid).maybeSingle(),
       cliente().from("equipo").select("rol, activo").eq("user_id", uid).maybeSingle<{ rol: RolEquipo; activo: boolean }>(),
     ]).then(([m, a, e]) => {
@@ -161,4 +162,34 @@ export const ETIQUETA_FRECUENCIA: Record<Frecuencia, string> = {
 
 export function textoFrecuencia(i: Pick<Indicacion, "frecuencia" | "cada_dias">): string {
   return i.frecuencia === "personalizada" && i.cada_dias ? `Cada ${i.cada_dias} días` : ETIQUETA_FRECUENCIA[i.frecuencia];
+}
+
+// ---------------------------------------------------------------- Planes de alimentación
+
+/** Plan de alimentación activo de un paciente (lo puede leer el paciente y sus especialistas vinculados). */
+export async function dietaActivaDe(pacienteId: string): Promise<Dieta | null> {
+  return datos(await cliente().from("dietas").select("*").eq("paciente_id", pacienteId).eq("estado", "activa").maybeSingle());
+}
+
+export async function dietasDe(pacienteId: string): Promise<Dieta[]> {
+  return datos(await cliente().from("dietas").select("*").eq("paciente_id", pacienteId).order("creado", { ascending: false })) ?? [];
+}
+
+/** Guarda un plan nuevo como el activo: termina antes el plan activo del mismo especialista. */
+export async function guardarDieta(pacienteId: string, medicoId: string, d: NuevaDieta): Promise<void> {
+  const actual = await dietaActivaDe(pacienteId);
+  if (actual && actual.medico_id !== medicoId) throw new Error("otra_dieta");
+  if (actual) datos(await cliente().from("dietas").update({ estado: "terminada", actualizado: new Date().toISOString() }).eq("id", actual.id));
+  datos(await cliente().from("dietas").insert({ ...d, paciente_id: pacienteId, medico_id: medicoId }));
+}
+
+export async function terminarDieta(id: string) {
+  datos(await cliente().from("dietas").update({ estado: "terminada", actualizado: new Date().toISOString() }).eq("id", id));
+}
+
+/** Plan de alimentación activo de quien tiene la sesión (paciente). */
+export async function miDieta(): Promise<Dieta | null> {
+  const uid = await uidActual();
+  if (!uid) return null;
+  return dietaActivaDe(uid);
 }

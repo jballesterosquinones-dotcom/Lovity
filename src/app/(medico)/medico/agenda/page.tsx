@@ -320,7 +320,7 @@ export default function AgendaPage() {
                               {horaMx(c.inicio)}
                             </span>
                             <span className="block truncate">{nombres[c.paciente_id] ?? "Paciente"}</span>
-                            {c.motivo && <span className="block truncate opacity-80">{c.motivo}</span>}
+                            {c.motivo && dur >= 60 && <span className="block truncate opacity-80">{c.motivo}</span>}
                           </>
                         )}
                       </button>

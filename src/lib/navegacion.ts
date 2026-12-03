@@ -35,7 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/evolucion", label: "Mi evolución", icon: TrendingUp, soloEscritorio: true },
   { href: "/peptidos", label: "Péptidos", icon: Syringe },
   { href: "/especialistas", label: "Especialistas", icon: Stethoscope },
-  { href: "/mi-medico", label: "Mi médico", icon: HeartHandshake, soloEscritorio: true },
+  { href: "/mi-medico", label: "Mi especialista", icon: HeartHandshake, soloEscritorio: true },
   { href: "/historia-clinica", label: "Historia clínica", icon: ClipboardList, soloEscritorio: true },
   { href: "/consultas", label: "Consultas", icon: Video, soloEscritorio: true },
   { href: "/membresia", label: "Membresía", icon: Crown, soloEscritorio: true },

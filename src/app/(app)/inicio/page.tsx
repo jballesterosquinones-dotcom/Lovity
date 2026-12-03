@@ -17,6 +17,7 @@ import { DatosCompletos } from "@/components/datos-completos";
 import { ProximoEstudioCard } from "@/components/seguimiento";
 import { TarjetaGlucosaInicio } from "@/components/diabetes-panel";
 import { TarjetaHistoriaPaciente } from "@/components/historia-tarjetas";
+import { TarjetaEspecialistaInicio } from "@/components/especialista-inicio";
 import { TarjetaEscaneoInicio } from "@/components/composicion-corporal";
 import { calcularPrioridades } from "@/lib/prioridades";
 import { useDatos } from "@/lib/store";
@@ -95,7 +96,7 @@ function Bienvenida() {
   return (
     <>
       <header className="mb-10 max-w-3xl">
-        <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">Bienvenido a EleviaMD</p>
+        <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">Bienvenido a Lovity</p>
         <h1 className="mt-2 font-heading text-5xl leading-[1.02] font-medium tracking-tight md:text-6xl">Empecemos por conocerte.</h1>
         <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
           Todas tus recomendaciones salen de tus propios datos. Entre más nos compartas, más precisas serán.
@@ -230,7 +231,8 @@ function Tablero({ datos }: { datos: Datos }) {
 
       {completitud.porcentaje < 100 && <DatosCompletos c={completitud} className="mt-4" />}
 
-      <TarjetaHistoriaPaciente className="mt-8" />
+      <TarjetaEspecialistaInicio className="mt-8" />
+      <TarjetaHistoriaPaciente className="mt-4" />
       <TarjetaGlucosaInicio />
       <TarjetaEscaneoInicio />
 

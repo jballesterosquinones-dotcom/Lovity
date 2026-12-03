@@ -143,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {[
           { href: "/comida", label: "Analizar comida", Icono: Camera },
           { href: "/consultas", label: "Consultas", Icono: Video },
-          { href: "/mi-medico", label: "Mi médico", Icono: HeartHandshake },
+          { href: "/mi-medico", label: "Mi especialista", Icono: HeartHandshake },
           { href: "/perfil", label: "Perfil", Icono: UserRound },
         ].map(({ href, label, Icono }) => (
           <Link

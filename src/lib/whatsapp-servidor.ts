@@ -18,6 +18,7 @@ export const PLANTILLAS = {
   lovity_cita_confirmada: "Hola {{1}}, {{2}} confirmó tu cita {{3}} el {{4}}. {{5}} Consulta los detalles en tu app de Lovity: {{6}}",
   lovity_cita_rechazada: "Hola {{1}}, {{2}} no podrá atenderte el {{3}}. {{4}} Elige otro horario en tu app de Lovity: {{5}}",
   lovity_cita_cancelada: "Hola {{1}}, se canceló la cita del {{2}} con {{3}}. Puedes revisar tu agenda en Lovity: {{4}}",
+  lovity_nuevo_paciente: "Hola {{1}}, {{2}} se vinculó contigo en Lovity y te autorizó a ver su expediente para darle seguimiento. Revísalo aquí: {{3}}",
 } as const;
 export type Plantilla = keyof typeof PLANTILLAS;
 

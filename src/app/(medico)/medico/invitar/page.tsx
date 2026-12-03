@@ -141,7 +141,7 @@ export default function InvitarPage() {
         <Card>
           <p className="text-sm text-muted-foreground">Tu código de especialista</p>
           <p className="mt-3 font-heading text-6xl font-medium tracking-[0.2em] text-primary">{medico.codigo}</p>
-          <p className="mt-4 text-sm text-muted-foreground">El paciente lo escribe en la sección “Mi médico” de su app.</p>
+          <p className="mt-4 text-sm text-muted-foreground">El paciente lo escribe en la sección “Mi especialista” de su app (abajo, en “¿Tu especialista te dio un código?”).</p>
           <Boton variant="secondary" className="mt-6" onClick={() => void copiar(medico.codigo, "codigo")}>
             {copiado === "codigo" ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
             {copiado === "codigo" ? "Copiado" : "Copiar código"}

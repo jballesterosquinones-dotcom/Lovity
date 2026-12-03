@@ -76,9 +76,9 @@ export default function ConsultasPage() {
           </div>
         ) : (
           <Card className="text-sm text-muted-foreground">
-            Para agendar, primero vincula a tu médico en{" "}
+            Para agendar, primero elige a tu especialista en{" "}
             <Link href="/mi-medico" className="font-semibold text-primary">
-              Mi médico
+              Mi especialista
             </Link>
             .
           </Card>
@@ -134,7 +134,7 @@ function Reservar({ medico, telefonoPrevio, alAgendar }: { medico: MedicoVincula
       {dias === null ? (
         <p className="mt-4 text-sm text-muted-foreground">Buscando horarios…</p>
       ) : dias.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">{primerNombre} no tiene horarios libres en las próximas 3 semanas. Escríbele en Mi médico.</p>
+        <p className="mt-4 text-sm text-muted-foreground">{primerNombre} no tiene horarios libres en las próximas 3 semanas. Escríbele desde Mi especialista.</p>
       ) : (
         <>
           <p className="mt-4 text-sm text-muted-foreground">Horarios libres de {primerNombre} (hora del centro de México):</p>

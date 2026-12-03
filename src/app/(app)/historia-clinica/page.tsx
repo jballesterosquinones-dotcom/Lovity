@@ -140,7 +140,7 @@ export default function HistoriaClinicaPage() {
               </Boton>
             ) : firmada ? (
               <Link href="/mi-medico" className="text-sm font-semibold text-primary">
-                Ir a Mi médico
+                Ir a Mi especialista
               </Link>
             ) : (
               <Boton

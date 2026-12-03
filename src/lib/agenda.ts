@@ -96,7 +96,7 @@ export async function guardarWhatsappMedico(telefono: string) {
 // ---------------------------------------------------------------- Citas
 
 const MENSAJES_CITA: Record<string, string> = {
-  sin_vinculo: "Primero vincula a tu especialista en “Mi médico”.",
+  sin_vinculo: "Primero vincúlate con tu especialista en “Mi especialista”.",
   muy_pronto: "Elige un horario con al menos 2 horas de anticipación.",
   muy_lejos: "Solo se puede agendar dentro de los próximos 60 días.",
   fuera_de_horario: "Ese horario ya no está disponible.",

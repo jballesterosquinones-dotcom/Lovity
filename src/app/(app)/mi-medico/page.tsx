@@ -1,23 +1,26 @@
 "use client";
 
 import { PlanAlimentacionPaciente } from "@/components/plan-alimentacion";
-import { NOMBRE_TIPO } from "@/data/nutricion-clinica";
+import { NOMBRE_AREA, NOMBRE_TIPO } from "@/data/nutricion-clinica";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, ShieldCheck, Stethoscope } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, KeyRound, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { Chat } from "@/components/chat";
-import { Badge, Boton, Card, Cargando, Confirmar, PageHeader, SeccionTitulo } from "@/components/kit";
+import { Badge, Boton, BotonLink, Card, Cargando, Confirmar, PageHeader, SeccionTitulo } from "@/components/kit";
 import { TarjetaHistoriaPaciente } from "@/components/historia-tarjetas";
 import { hoyISO } from "@/lib/calculos";
 import {
   desvincularMedico,
+  directorioEspecialistas,
   mensajeVinculo,
   misIndicaciones,
   misMedicos,
   misNotasCompartidas,
   textoFrecuencia,
+  vincularEspecialista,
   vincularMedico,
+  type EspecialistaDirectorio,
   type Indicacion,
   type MedicoVinculado,
   type Nota,
@@ -43,24 +46,28 @@ function Contenido() {
   const [medicos, setMedicos] = useState<MedicoVinculado[] | null>(null);
   const [indicaciones, setIndicaciones] = useState<Indicacion[]>([]);
   const [notas, setNotas] = useState<Nota[]>([]);
+  const [directorio, setDirectorio] = useState<EspecialistaDirectorio[]>([]);
+  const [recien, setRecien] = useState<string | null>(null);
 
   const cargar = useCallback(
     () =>
-      Promise.all([misMedicos(), misIndicaciones(), misNotasCompartidas()]).then(([m, i, n]) => {
+      Promise.all([misMedicos(), misIndicaciones(), misNotasCompartidas(), directorioEspecialistas().catch(() => [])]).then(([m, i, n, d]) => {
         setMedicos(m);
         setIndicaciones(i);
         setNotas(n);
+        setDirectorio(d);
       }),
     [],
   );
 
   useEffect(() => {
     let vigente = true;
-    void Promise.all([misMedicos(), misIndicaciones(), misNotasCompartidas()]).then(([m, i, n]) => {
+    void Promise.all([misMedicos(), misIndicaciones(), misNotasCompartidas(), directorioEspecialistas().catch(() => [])]).then(([m, i, n, d]) => {
       if (!vigente) return;
       setMedicos(m);
       setIndicaciones(i);
       setNotas(n);
+      setDirectorio(d);
     });
     return () => {
       vigente = false;
@@ -68,22 +75,34 @@ function Contenido() {
   }, []);
 
   if (!medicos) return <Cargando />;
-  const nombreDe = (id: string) => medicos.find((m) => m.medico_id === id)?.nombre ?? "Tu médico";
+  const nombreDe = (id: string) => medicos.find((m) => m.medico_id === id)?.nombre ?? "Tu especialista";
+  const disponibles = directorio.filter((d) => !d.vinculado);
   const activas = indicaciones.filter((i) => i.estado === "activa");
 
   return (
     <>
       <PageHeader
-        eyebrow="Red EleviaMD"
-        title="Mi médico"
-        description="Autoriza a tu médico para que dé seguimiento a tu tratamiento. Verá tu expediente (perfil, estudios y registro) mientras tú lo permitas."
+        eyebrow="Equipo de salud Lovity"
+        title="Mi especialista"
+        description="Elige a tu especialista de Lovity para que vea tu información, te dé seguimiento y puedas agendar tus citas con él. Tú decides quién tiene acceso y lo puedes retirar cuando quieras."
       />
 
       <TarjetaHistoriaPaciente className="mb-8" />
-      <Vincular codigoInicial={params.get("codigo") ?? ""} alVincular={cargar} />
 
-      <section className="mt-10">
-        <SeccionTitulo cuenta={medicos.length}>Médicos con acceso a tu expediente</SeccionTitulo>
+      {recien && (
+        <Card className="mb-8 border-2 border-ok/40 bg-ok-soft/40">
+          <p className="flex items-center gap-2 font-semibold text-ok">
+            <Check className="size-5" aria-hidden /> Listo: {recien} ya puede ver tu información y darte seguimiento.
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Le avisamos que te vinculaste. El siguiente paso es agendar tu primera cita.</p>
+          <BotonLink href="/consultas" className="mt-4">
+            <CalendarPlus className="size-4" aria-hidden /> Agendar mi primera cita
+          </BotonLink>
+        </Card>
+      )}
+
+      <section>
+        <SeccionTitulo cuenta={medicos.length}>Mis especialistas</SeccionTitulo>
         {medicos.length ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {medicos.map((m) => (
@@ -101,13 +120,13 @@ function Contenido() {
                     <button type="button" className="text-primary" onClick={() => setChatCon(chatCon === m.medico_id ? null : m.medico_id)}>
                       {chatCon === m.medico_id ? "Cerrar mensajes" : "Mensajes"}
                     </button>
-                    <Link href="/consultas" className="text-primary">
-                      Agendar consulta
+                    <Link href="/consultas" className="inline-flex items-center gap-1.5 text-primary">
+                      <CalendarPlus className="size-4" aria-hidden /> Agendar cita
                     </Link>
                   <Confirmar
                     trigger={<button className="text-risk">Dejar de compartir</button>}
                     titulo={`¿Retirar el acceso a ${m.nombre}?`}
-                    descripcion="Dejará de ver tu expediente de inmediato. Podrás volver a autorizarlo con su código."
+                    descripcion="Dejará de ver tu expediente de inmediato y ya no podrás agendar con él. Podrás volver a vincularte cuando quieras."
                     accion="Retirar acceso"
                     onConfirmar={() => void desvincularMedico(m.medico_id).then(cargar)}
                   />
@@ -117,9 +136,31 @@ function Contenido() {
             ))}
           </div>
         ) : (
-          <Card className="text-sm text-muted-foreground">Aún no has autorizado a ningún médico.</Card>
+          <Card className="text-sm text-muted-foreground">Aún no te has vinculado con ningún especialista. Elige uno abajo para empezar tu tratamiento.</Card>
         )}
       </section>
+
+      {disponibles.length > 0 && (
+        <section className="mt-10">
+          <SeccionTitulo cuenta={disponibles.length}>{medicos.length ? "Agrega a otro especialista" : "Elige a tu especialista"}</SeccionTitulo>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {disponibles.map((d) => (
+              <TarjetaDirectorio
+                key={d.user_id}
+                d={d}
+                alVincular={async () => {
+                  const m = await vincularEspecialista(d.user_id);
+                  setRecien(m.nombre);
+                  await cargar();
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <Vincular codigoInicial={params.get("codigo") ?? ""} alVincular={cargar} />
 
       {chatCon && nube.usuario && (
         <section className="mt-6">
@@ -168,11 +209,17 @@ function Vincular({ codigoInicial, alVincular }: { codigoInicial: string; alVinc
   const [cargando, setCargando] = useState(false);
 
   return (
-    <Card className={codigoInicial ? "border-primary/40" : undefined}>
-      <div className="flex items-start gap-3">
+    <details open={Boolean(codigoInicial)} className={`group mt-6 rounded-2xl border bg-card ${codigoInicial ? "border-primary/40" : ""}`}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+        <span className="flex items-center gap-3">
+          <KeyRound className="size-5 shrink-0 text-primary" aria-hidden />
+          <span className="font-semibold">{codigoInicial ? "Tu especialista te invitó a compartir tu expediente" : "¿Tu especialista te dio un código?"}</span>
+        </span>
+        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="flex items-start gap-3 border-t p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <div className="flex-1">
-          <p className="font-semibold">{codigoInicial ? "Tu médico te invitó a compartir tu expediente" : "Vincular a mi médico"}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Al autorizar, tu médico podrá ver tu perfil, tus estudios, tus tratamientos y tu registro diario para darte seguimiento. No podrá
             modificar tus datos, y puedes retirar el acceso cuando quieras.
@@ -213,6 +260,50 @@ function Vincular({ codigoInicial, alVincular }: { codigoInicial: string; alVinc
           {error && <p className="mt-3 text-sm text-risk">{error}</p>}
           {exito && <p className="mt-3 text-sm text-ok">{exito}</p>}
         </div>
+      </div>
+    </details>
+  );
+}
+
+/** Especialista del directorio de Lovity: el paciente se vincula con un clic (con su autorización explícita). */
+function TarjetaDirectorio({ d, alVincular }: { d: EspecialistaDirectorio; alVincular: () => Promise<void> }) {
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const primerNombre = d.nombre.split(" ")[0];
+  return (
+    <Card className="flex items-start gap-4">
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-soft font-semibold text-primary">
+        {d.nombre
+          .split(" ")
+          .slice(0, 2)
+          .map((p) => p[0])
+          .join("")}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{d.nombre}</p>
+        <p className="text-sm text-muted-foreground">{d.especialidad}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Badge tone="neutral">{NOMBRE_AREA[d.area] ?? d.area}</Badge>
+          <Badge tone={d.con_horario ? "ok" : "neutral"}>{d.con_horario ? "Agenda abierta" : "Agenda por confirmar"}</Badge>
+        </div>
+        <Confirmar
+          trigger={
+            <Boton className="mt-4" disabled={cargando}>
+              <UserPlus className="size-4" aria-hidden /> {cargando ? "Vinculando…" : `Atenderme con ${primerNombre}`}
+            </Boton>
+          }
+          titulo={`¿Autorizas a ${d.nombre} a ver tu información?`}
+          descripcion={`Podrá ver tu perfil, tus estudios, tu composición corporal, tu historia clínica, tu registro diario y tu evolución para tratarte. También podrá dejarte planes, indicaciones y capturas de consulta, y podrás agendar citas con ${primerNombre}. Puedes retirar el acceso cuando quieras.`}
+          accion="Sí, autorizo"
+          onConfirmar={() => {
+            setError(null);
+            setCargando(true);
+            void alVincular()
+              .catch((e) => setError(mensajeVinculo(e)))
+              .finally(() => setCargando(false));
+          }}
+        />
+        {error && <p className="mt-2 text-sm text-risk">{error}</p>}
       </div>
     </Card>
   );

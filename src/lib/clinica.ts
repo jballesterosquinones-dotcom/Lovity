@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cliente, useNube } from "@/lib/nube";
+import { cliente, tokenDeSesion, useNube } from "@/lib/nube";
 import type { Area, Dieta, NuevaDieta, TipoIndicacion } from "@/data/nutricion-clinica";
 import type { Frecuencia } from "@/lib/registro";
 import type { Datos } from "@/lib/tipos";
@@ -91,6 +91,21 @@ export function mensajeVinculo(e: unknown): string {
 export async function vincularMedico(codigo: string): Promise<{ nombre: string; especialidad: string }> {
   const filas = datos(await cliente().rpc("vincular_medico", { p_codigo: codigo }));
   return (filas as { nombre: string; especialidad: string }[])[0];
+}
+
+export type EspecialistaDirectorio = { user_id: string; nombre: string; especialidad: string; area: Area; con_horario: boolean; vinculado: boolean };
+
+/** Especialistas activos de Lovity, para que el paciente elija con quién atenderse. */
+export async function directorioEspecialistas(): Promise<EspecialistaDirectorio[]> {
+  return datos(await cliente().rpc("directorio_especialistas")) ?? [];
+}
+
+/** El paciente se vincula con un especialista del directorio (autoriza que vea su expediente) y se le avisa. */
+export async function vincularEspecialista(medicoId: string): Promise<{ nombre: string; especialidad: string }> {
+  const filas = datos(await cliente().rpc("vincular_especialista", { p_medico: medicoId })) as { nombre: string; especialidad: string }[];
+  const token = await tokenDeSesion().catch(() => null);
+  if (token) void fetch("/api/vinculo/aviso", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ medico: medicoId }) }).catch(() => {});
+  return filas[0];
 }
 
 export async function desvincularMedico(medicoId: string) {

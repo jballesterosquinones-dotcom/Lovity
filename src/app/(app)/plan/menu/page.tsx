@@ -145,7 +145,7 @@ function Menu({ ctx, menu }: { ctx: Contexto; menu: MenuGuardado | null }) {
       {dieta && (
         <div>
           <VistaDieta d={dieta} compacta />
-          <p className="mt-2 text-xs text-muted-foreground">Tus menús con IA respetan este plan de tu nutrióloga. Lo completo está en «Mi médico».</p>
+          <p className="mt-2 text-xs text-muted-foreground">Tus menús con IA respetan este plan de tu nutrióloga. Lo completo está en «Mi especialista».</p>
         </div>
       )}
       {r.avisos.map((a) => (

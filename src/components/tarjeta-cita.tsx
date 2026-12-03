@@ -19,7 +19,7 @@ export function TarjetaCita({ cita, con, esMedico, alCambiar }: { cita: Cita; co
 
   return (
     <Card className="flex flex-wrap items-center gap-4 p-5">
-      <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${presencial ? "bg-sidebar text-sidebar-accent" : "bg-primary-soft text-primary"}`}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${presencial ? "bg-primary text-primary-foreground" : "bg-gold/25 text-espresso"}`}>
         {presencial ? <MapPin className="size-5" aria-hidden /> : <CalendarClock className="size-5" aria-hidden />}
       </span>
       <div className="min-w-48 flex-1">

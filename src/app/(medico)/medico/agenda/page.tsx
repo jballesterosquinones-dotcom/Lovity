@@ -174,7 +174,7 @@ export default function AgendaPage() {
                       type="button"
                       aria-pressed={nueva.modalidad === m}
                       onClick={() => setNueva({ ...nueva, modalidad: m })}
-                      className={cn("flex h-11 items-center justify-center gap-2 rounded-xl border-2 font-semibold transition", nueva.modalidad === m ? (m === "presencial" ? "border-sidebar bg-sidebar text-white" : "border-primary bg-primary text-primary-foreground") : "bg-card hover:border-primary/40")}
+                      className={cn("flex h-11 items-center justify-center gap-2 rounded-xl border-2 font-semibold transition", nueva.modalidad === m ? (m === "presencial" ? "border-primary bg-primary text-primary-foreground" : "border-gold bg-gold text-espresso") : "bg-card hover:border-primary/40")}
                     >
                       <Icono className="size-4" aria-hidden /> {nombre}
                     </button>
@@ -246,10 +246,10 @@ export default function AgendaPage() {
       </div>
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded bg-primary" aria-hidden /> Telemedicina
+          <span className="size-3 rounded bg-gold" aria-hidden /> Telemedicina
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-3 rounded bg-sidebar" aria-hidden /> Presencial
+          <span className="size-3 rounded bg-primary" aria-hidden /> Presencial
         </span>
         {vista === "semana" && <span>Toca un espacio libre para agendar ahí.</span>}
       </div>
@@ -301,17 +301,28 @@ export default function AgendaPage() {
                         }}
                         className={cn(
                           "absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-left text-xs shadow-sm transition hover:brightness-110",
-                          presencial ? "bg-sidebar text-white" : "bg-primary text-primary-foreground",
+                          presencial ? "bg-primary text-primary-foreground" : "bg-gold text-espresso",
                           c.estado === "completada" && "opacity-60",
-                          seleccion?.id === c.id && "ring-2 ring-sidebar-accent",
+                          seleccion?.id === c.id && "ring-2 ring-espresso ring-offset-1",
                         )}
                         style={{ top: ((ini - horaIni * 60) / 60) * HORA_PX + 1, height: (dur / 60) * HORA_PX - 2 }}
                       >
-                        <span className="flex items-center gap-1 font-semibold">
-                          {presencial ? <MapPin className="size-3 shrink-0" aria-hidden /> : <Video className="size-3 shrink-0" aria-hidden />}
-                          {horaMx(c.inicio)}
-                        </span>
-                        <span className="block truncate">{nombres[c.paciente_id] ?? "Paciente"}</span>
+                        {dur < 45 ? (
+                          <span className="flex items-center gap-1 truncate">
+                            {presencial ? <MapPin className="size-3 shrink-0" aria-hidden /> : <Video className="size-3 shrink-0" aria-hidden />}
+                            <b className="shrink-0">{horaMx(c.inicio)}</b>
+                            <span className="truncate">{nombres[c.paciente_id] ?? "Paciente"}</span>
+                          </span>
+                        ) : (
+                          <>
+                            <span className="flex items-center gap-1 font-semibold">
+                              {presencial ? <MapPin className="size-3 shrink-0" aria-hidden /> : <Video className="size-3 shrink-0" aria-hidden />}
+                              {horaMx(c.inicio)}
+                            </span>
+                            <span className="block truncate">{nombres[c.paciente_id] ?? "Paciente"}</span>
+                            {c.motivo && <span className="block truncate opacity-80">{c.motivo}</span>}
+                          </>
+                        )}
                       </button>
                     );
                   })}

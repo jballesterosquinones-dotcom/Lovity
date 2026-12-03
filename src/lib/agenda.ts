@@ -12,9 +12,10 @@ const DESFASE = "-06:00";
 export const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
 export type Bloque = { id?: string; dia_semana: number; hora_inicio: string; hora_fin: string; duracion_min: number };
-export type EstadoCita = "agendada" | "cancelada" | "completada";
+export type EstadoCita = "solicitada" | "agendada" | "rechazada" | "cancelada" | "completada";
 export type Modalidad = "telemedicina" | "presencial";
-export type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: EstadoCita; motivo: string; sala: string | null; cancelada_por: string | null; modalidad?: Modalidad; creada_por?: string | null };
+export type Cita = { id: string; medico_id: string; paciente_id: string; inicio: string; fin: string; estado: EstadoCita; motivo: string; sala: string | null; cancelada_por: string | null; modalidad?: Modalidad; creada_por?: string | null; telefono_paciente?: string | null; respondida?: string | null; nota_respuesta?: string };
+export type BloqueoAgenda = { id: string; medico_id: string; inicio: string; fin: string; motivo: string };
 export type Mensaje = { id: string; medico_id: string; paciente_id: string; autor_id: string; texto: string; creado: string; leido: string | null };
 
 function datos<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -47,45 +48,67 @@ export async function guardarDisponibilidad(medicoId: string, bloques: Bloque[])
 const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
-/** Horarios libres de los próximos días, agrupados por fecha (hora de México). */
-export async function horariosLibres(medicoId: string, dias = 14): Promise<{ fecha: string; horarios: string[] }[]> {
+/** Anticipación mínima para solicitar (el especialista necesita tiempo para aceptar). */
+export const ANTICIPACION_MIN = 120;
+
+/** Horarios libres de los próximos días, agrupados por fecha (hora de México): fuera de citas, solicitudes y bloqueos. */
+export async function horariosLibres(medicoId: string, dias = 21): Promise<{ fecha: string; horarios: { inicio: string; duracion: number }[] }[]> {
   const bloques = await disponibilidadDe(medicoId);
   const ahora = new Date();
-  const hasta = new Date(ahora.getTime() + dias * 86_400_000);
-  const ocupados = new Set(
-    ((datos(await cliente().rpc("horarios_ocupados", { p_medico: medicoId, p_desde: ahora.toISOString(), p_hasta: hasta.toISOString() })) ?? []) as { inicio: string }[]).map((o) => Date.parse(o.inicio)),
-  );
-  const minimo = ahora.getTime() + 30 * 60_000;
-  const salida: { fecha: string; horarios: string[] }[] = [];
+  const hasta = new Date(ahora.getTime() + (dias + 1) * 86_400_000);
+  const ocupados = ((datos(await cliente().rpc("horarios_ocupados", { p_medico: medicoId, p_desde: ahora.toISOString(), p_hasta: hasta.toISOString() })) ?? []) as { inicio: string; fin: string }[]).map((o) => [Date.parse(o.inicio), Date.parse(o.fin)] as const);
+  const minimo = ahora.getTime() + ANTICIPACION_MIN * 60_000;
+  const salida: { fecha: string; horarios: { inicio: string; duracion: number }[] }[] = [];
   for (let i = 0; i < dias; i++) {
     const fecha = diaMx(new Date(ahora.getTime() + i * 86_400_000));
     const dow = new Date(`${fecha}T12:00:00${DESFASE}`).getUTCDay();
-    const horarios: string[] = [];
+    const horarios: { inicio: string; duracion: number }[] = [];
     for (const b of bloques.filter((x) => x.dia_semana === dow)) {
       for (let m = minutos(b.hora_inicio); m + b.duracion_min <= minutos(b.hora_fin); m += b.duracion_min) {
-        const inicio = new Date(`${fecha}T${hhmm(m)}:00${DESFASE}`);
-        if (inicio.getTime() >= minimo && !ocupados.has(inicio.getTime())) horarios.push(inicio.toISOString());
+        const ini = new Date(`${fecha}T${hhmm(m)}:00${DESFASE}`).getTime();
+        const fin = ini + b.duracion_min * 60_000;
+        if (ini >= minimo && !ocupados.some(([a, z]) => a < fin && z > ini)) horarios.push({ inicio: new Date(ini).toISOString(), duracion: b.duracion_min });
       }
     }
-    if (horarios.length) salida.push({ fecha, horarios: horarios.sort() });
+    if (horarios.length) salida.push({ fecha, horarios: horarios.sort((a, b) => a.inicio.localeCompare(b.inicio)) });
   }
   return salida;
+}
+
+// ---------------------------------------------------------------- Bloqueos del especialista
+
+export async function bloqueosEntre(medicoId: string, desde: Date, hasta: Date): Promise<BloqueoAgenda[]> {
+  return datos(await cliente().from("bloqueos_agenda").select("*").eq("medico_id", medicoId).lt("inicio", hasta.toISOString()).gt("fin", desde.toISOString()).order("inicio")) ?? [];
+}
+
+export async function crearBloqueo(b: { medicoId: string; inicio: string; fin: string; motivo: string }) {
+  datos(await cliente().from("bloqueos_agenda").insert({ medico_id: b.medicoId, inicio: b.inicio, fin: b.fin, motivo: b.motivo }));
+}
+
+export async function borrarBloqueo(id: string) {
+  datos(await cliente().from("bloqueos_agenda").delete().eq("id", id));
+}
+
+export async function guardarWhatsappMedico(telefono: string) {
+  datos(await cliente().rpc("guardar_whatsapp_medico", { p_telefono: telefono }));
 }
 
 // ---------------------------------------------------------------- Citas
 
 const MENSAJES_CITA: Record<string, string> = {
-  sin_vinculo: "Primero autoriza a este médico en “Mi médico”.",
-  muy_pronto: "Elige un horario con al menos 30 minutos de anticipación.",
+  sin_vinculo: "Primero vincula a tu especialista en “Mi médico”.",
+  muy_pronto: "Elige un horario con al menos 2 horas de anticipación.",
   muy_lejos: "Solo se puede agendar dentro de los próximos 60 días.",
   fuera_de_horario: "Ese horario ya no está disponible.",
-  ya_tiene_cita: "Ya tienes una cita próxima con este médico. Cancélala si quieres cambiarla.",
+  ya_tiene_cita: "Ya tienes una cita próxima (o una solicitud pendiente) con este especialista. Cancélala si quieres cambiarla.",
   ocupado: "Alguien acaba de tomar ese horario. Elige otro.",
   empalme: "Ya tienes otra cita en ese horario. Elige otra hora.",
   en_el_pasado: "Esa hora ya pasó. Elige una fecha y hora futuras.",
   no_es_medico: "Solo los especialistas activos pueden agendar.",
   duracion: "Elige una duración válida.",
   modalidad: "Elige si la cita es presencial o por telemedicina.",
+  telefono: "Escribe un número de WhatsApp válido de 10 dígitos.",
+  no_pendiente: "Esta solicitud ya fue respondida o cancelada.",
 };
 
 export function mensajeCita(e: unknown): string {
@@ -93,8 +116,28 @@ export function mensajeCita(e: unknown): string {
   return MENSAJES_CITA[texto] ?? "No se pudo agendar. Intenta de nuevo.";
 }
 
-export async function agendarCita(medicoId: string, inicio: string, motivo: string): Promise<string> {
-  return datos(await cliente().rpc("agendar_cita", { p_medico: medicoId, p_inicio: inicio, p_motivo: motivo })) as string;
+/** El paciente solicita un horario libre; queda "por confirmar" hasta que el especialista lo acepta. */
+export async function solicitarCita(c: { medicoId: string; inicio: string; modalidad: Modalidad; motivo: string; telefono: string }): Promise<string> {
+  return datos(await cliente().rpc("solicitar_cita", { p_medico: c.medicoId, p_inicio: c.inicio, p_modalidad: c.modalidad, p_motivo: c.motivo, p_telefono: c.telefono })) as string;
+}
+
+/** El especialista acepta o rechaza una solicitud. */
+export async function responderCita(id: string, aceptar: boolean, nota = "") {
+  datos(await cliente().rpc("responder_cita", { p_cita: id, p_aceptar: aceptar, p_nota: nota }));
+}
+
+export type ResultadoAviso = { estado: "enviado" | "no_configurado" | "sin_telefono" | "error"; manual?: string };
+
+/** Pide al servidor el aviso por WhatsApp del cambio de una cita. Nunca falla: si no sale, lo dice. */
+export async function avisarCita(citaId: string, evento: "solicitada" | "confirmada" | "rechazada" | "cancelada"): Promise<ResultadoAviso> {
+  try {
+    const token = await tokenDeSesion();
+    const r = await fetch("/api/citas/aviso", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ cita: citaId, evento }) });
+    const cuerpo = (await r.json().catch(() => ({}))) as Partial<ResultadoAviso>;
+    return { estado: cuerpo.estado ?? "error", manual: cuerpo.manual };
+  } catch {
+    return { estado: "error" };
+  }
 }
 
 /** El especialista agenda una cita con un paciente vinculado (presencial o por telemedicina). */

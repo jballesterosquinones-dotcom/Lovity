@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Clock, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ChevronRight, Clock, Hourglass, UserPlus, Users } from "lucide-react";
 import { Badge, BotonLink, Card, Cargando, PageHeader, SeccionTitulo } from "@/components/kit";
 import { calcularAlertas, severidadMaxima, ultimaActividad, type Alerta, type Severidad } from "@/lib/alertas";
 import { edadEnAnios, hoyISO } from "@/lib/calculos";
@@ -24,6 +24,7 @@ export default function PanelMedicoPage() {
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<"todos" | "atencion">("todos");
+  const [solicitudes, setSolicitudes] = useState(0);
 
   useEffect(() => {
     if (!medico) return;
@@ -32,6 +33,8 @@ export default function PanelMedicoPage() {
       try {
         const pacientes = await misPacientes();
         const [expedientes, mensajes, glucosa] = await Promise.all([expedientesDe(pacientes.map((p) => p.paciente_id)), noLeidos(medico.user_id), resumenDiabetesPacientes().catch(() => [])]);
+        const { count } = await cliente().from("citas").select("id", { count: "exact", head: true }).eq("medico_id", medico.user_id).eq("estado", "solicitada").gte("fin", new Date().toISOString());
+        setSolicitudes(count ?? 0);
         const { data: historias } = await cliente().from("historias_clinicas").select("paciente_id, estado").in("paciente_id", pacientes.map((p) => p.paciente_id));
         const estadoHistoria = new Map(((historias ?? []) as { paciente_id: string; estado: string }[]).map((h) => [h.paciente_id, h.estado]));
         const porPaciente = new Map(glucosa.map((g) => [g.paciente_id, g]));
@@ -74,6 +77,17 @@ export default function PanelMedicoPage() {
           <UserPlus className="size-4" aria-hidden /> Dar de alta paciente
         </BotonLink>
       </PageHeader>
+
+      {solicitudes > 0 && (
+        <Link href="/medico/agenda" className="mb-6 flex items-center gap-3 rounded-2xl border-2 border-dashed border-gold bg-gold/10 px-5 py-4 transition hover:bg-gold/20">
+          <Hourglass className="size-5 shrink-0 text-espresso" aria-hidden />
+          <span className="flex-1 font-semibold">
+            Tienes {solicitudes} {solicitudes === 1 ? "solicitud de cita" : "solicitudes de cita"} por confirmar
+          </span>
+          <span className="text-sm font-semibold text-primary">Responder</span>
+          <ChevronRight className="size-4 text-primary" aria-hidden />
+        </Link>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Indicador icono={Users} etiqueta="Pacientes activos" valor={resumen.total} />

@@ -11,7 +11,7 @@ import type { Datos } from "@/lib/tipos";
  * leer el expediente, las notas y las indicaciones de los pacientes que lo autorizaron con su código.
  */
 
-export type Medico = { user_id: string; nombre: string; especialidad: string; cedula: string; codigo: string; activo: boolean; area: Area };
+export type Medico = { user_id: string; nombre: string; especialidad: string; cedula: string; codigo: string; activo: boolean; area: Area; telefono_whatsapp?: string | null };
 export type RolEquipo = "direccion" | "ventas" | "almacen" | "contabilidad" | "marketing";
 export type Rol = { cargado: boolean; medico: Medico | null; admin: boolean; equipo: RolEquipo | null };
 
@@ -58,7 +58,7 @@ export function useRol(): Rol {
     if (!uid) return;
     let vigente = true;
     void Promise.all([
-      cliente().from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo, area").eq("user_id", uid).maybeSingle<Medico>(),
+      cliente().from("medicos").select("user_id, nombre, especialidad, cedula, codigo, activo, area, telefono_whatsapp").eq("user_id", uid).maybeSingle<Medico>(),
       cliente().from("administradores").select("user_id").eq("user_id", uid).maybeSingle(),
       cliente().from("equipo").select("rol, activo").eq("user_id", uid).maybeSingle<{ rol: RolEquipo; activo: boolean }>(),
     ]).then(([m, a, e]) => {

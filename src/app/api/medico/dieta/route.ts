@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { ALERGIAS, INTOLERANCIAS, PATRONES, TIEMPOS_COCINA, PRESUPUESTOS } from "@/data/alimentacion";
 import { CONDICIONES } from "@/data/cuestionario";
-import { EVITAR, GRUPOS_SMAE, PATRONES_DIETA, PRIORIZAR, TIEMPOS_COMIDA, tiemposPara, type Equivalentes, type GrupoSmae, type TiempoComida } from "@/data/nutricion-clinica";
+import { EVITAR, GRUPOS_SMAE, PATRONES_DIETA, PRIORIZAR, TIEMPOS_COMIDA, tiemposPara, type Equivalentes, type GrupoSmae } from "@/data/nutricion-clinica";
 import { edadEnAnios } from "@/lib/calculos";
 import { dentroDelLimite, pedirJSON, texto, usuarioDeSesion } from "@/lib/ia-servidor";
 import type { Perfil } from "@/lib/tipos";
@@ -15,23 +15,40 @@ import type { Perfil } from "@/lib/tipos";
 
 export const maxDuration = 60;
 
-type RespuestaMenu = { opciones: string[] };
-type RespuestaGeneral = { nombre: string; indicaciones: string; hidratacion: string };
+type Opcion = { titulo: string; alimentos: string[] };
+type Respuesta = { nombre: string; menus: { tiempo: string; opciones: Opcion[] }[]; indicaciones: string[]; hidratacion: string };
 
-const ESQUEMA_MENU = { type: "OBJECT", properties: { opciones: { type: "ARRAY", items: { type: "STRING" } } }, required: ["opciones"] };
-const ESQUEMA_GENERAL = { type: "OBJECT", properties: { nombre: { type: "STRING" }, indicaciones: { type: "STRING" }, hidratacion: { type: "STRING" } }, required: ["nombre", "indicaciones", "hidratacion"] };
+const ESQUEMA = {
+  type: "OBJECT",
+  properties: {
+    nombre: { type: "STRING" },
+    menus: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          tiempo: { type: "STRING", enum: TIEMPOS_COMIDA.map((t) => t.id) },
+          opciones: { type: "ARRAY", items: { type: "OBJECT", properties: { titulo: { type: "STRING" }, alimentos: { type: "ARRAY", items: { type: "STRING" } } }, required: ["titulo", "alimentos"] } },
+        },
+        required: ["tiempo", "opciones"],
+      },
+    },
+    indicaciones: { type: "ARRAY", items: { type: "STRING" } },
+    hidratacion: { type: "STRING" },
+  },
+  required: ["nombre", "menus", "indicaciones", "hidratacion"],
+};
 
 const REGLAS = `Eres nutriólogo(a) clínico(a) en México y ayudas a un especialista a terminar un plan de alimentación basado en el Sistema Mexicano de Alimentos Equivalentes (SMAE).
 Respeta sin excepción el estilo de alimentación, lo que hay que evitar, las alergias, intolerancias y lo que la persona no come; prioriza lo indicado. Usa alimentos comunes en México. Escribe en español de México, claro y breve, para el paciente. Usa solo la información que recibes.`;
 
-const INSTRUCCIONES_MENU = `${REGLAS}
-Recibes UN tiempo de comida con sus equivalentes ya calculados. Escribe 3 opciones distintas de menú para ese tiempo. Cada opción: una sola línea (máximo 220 caracteres) con alimentos y porciones caseras (tazas, piezas, cucharadas, gramos) que sumen EXACTAMENTE esos equivalentes.`;
-
-const INSTRUCCIONES_GENERAL = `${REGLAS}
-Recibes el plan completo. Devuelve:
+const INSTRUCCIONES = `${REGLAS}
+Recibes el plan y los equivalentes SMAE YA CALCULADOS de cada tiempo de comida. Devuelve:
+- "menus": para CADA tiempo recibido, 3 opciones distintas. Cada opción tiene "titulo" (nombre del platillo, breve y apetecible, sin punto final, p. ej. "Molletes integrales con pico de gallo") y "alimentos" (3 a 6 elementos, cada uno UN alimento con su porción casera, sin punto final, p. ej. "2 tortillas de maíz", "90 g de pechuga de pollo a la plancha"). Los alimentos de cada opción deben sumar EXACTAMENTE los equivalentes de ese tiempo, repartidos en platillos reconocibles y porciones realistas.
+- "indicaciones": 5 a 7 recomendaciones prácticas y breves (una frase cada una, sin viñetas): horarios, intercambiar alimentos del mismo grupo, preparación, comer fuera, señales de alerta según sus condiciones. Sin diagnósticos ni medicamentos.
+- "hidratacion": meta diaria breve (p. ej. "2.2 L de agua natural al día").
 - "nombre": nombre corto del plan con el objetivo y las kcal (p. ej. "Plan mediterráneo de reducción · 1,600 kcal").
-- "indicaciones": 5 a 7 recomendaciones prácticas y breves, una por renglón empezando con "• " (horarios, intercambiar alimentos del mismo grupo, preparación, comer fuera, señales de alerta según sus condiciones). Sin diagnósticos ni medicamentos.
-- "hidratacion": meta diaria breve (p. ej. "2.2 L de agua natural al día").`;
+Sé conciso: sin explicaciones adicionales.`;
 
 const lista = (x: unknown, permitidos: string[]) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && permitidos.includes(v)) : []);
 const num = (x: unknown, min: number, max: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : null);
@@ -101,26 +118,28 @@ export async function POST(request: Request) {
     })),
   };
 
-  // Un pedido corto por tiempo de comida, en paralelo, más uno para nombre e indicaciones: responde en segundos.
-  const { equivalentes_por_tiempo, ...comun } = entrada;
-  const [general, ...porTiempo] = await Promise.all([
-    pedirJSON<RespuestaGeneral>({ instrucciones: INSTRUCCIONES_GENERAL, entrada: { ...comun, equivalentes_por_tiempo }, esquema: ESQUEMA_GENERAL, etiqueta: "dieta especialista: indicaciones", temperatura: 0.5 }),
-    ...equivalentes_por_tiempo.map((t) => pedirJSON<RespuestaMenu>({ instrucciones: INSTRUCCIONES_MENU, entrada: { ...comun, tiempo: t }, esquema: ESQUEMA_MENU, etiqueta: `dieta especialista: ${t.tiempo}`, temperatura: 0.7 })),
-  ]);
-  const menus = equivalentes_por_tiempo
-    .map((t, i) => {
-      const r = porTiempo[i];
-      return { tiempo: t.tiempo as TiempoComida, opciones: "error" in r ? [] : (r.datos.opciones ?? []).slice(0, 3).map((o) => texto(o, 260)).filter(Boolean) };
+  // Una sola solicitud por plan (el nivel gratuito de Gemini permite pocas solicitudes al día).
+  const res = await pedirJSON<Respuesta>({ instrucciones: INSTRUCCIONES, entrada, esquema: ESQUEMA, etiqueta: "dieta especialista", temperatura: 0.6, larga: true });
+  if ("error" in res) return Response.json({ error: res.error }, { status: res.status });
+  const g = res.datos;
+  const limpia = (x: string) => texto(String(x ?? ""), 120).replace(/^[\s•\-*·]+/, "").replace(/\.$/, "").trim();
+  const menus = conEquivalentes
+    .map((t) => {
+      const m = (g.menus ?? []).find((x) => x.tiempo === t);
+      const opciones = (m?.opciones ?? [])
+        .slice(0, 3)
+        .map((o) => ({ titulo: limpia(o?.titulo ?? "").slice(0, 90), alimentos: (Array.isArray(o?.alimentos) ? o.alimentos : []).slice(0, 8).map(limpia).filter(Boolean) }))
+        .filter((o) => o.titulo && o.alimentos.length);
+      return { tiempo: t, opciones };
     })
     .filter((m) => m.opciones.length);
-  if (!menus.length && "error" in general) return Response.json({ error: general.error }, { status: general.status });
-  const g = "error" in general ? null : general.datos;
-  const faltan = equivalentes_por_tiempo.length - menus.length;
+  const faltan = conEquivalentes.length - menus.length;
+  const indicaciones = (Array.isArray(g.indicaciones) ? g.indicaciones : String(g.indicaciones ?? "").split(/\n+/))
+    .map((l) => limpia(l).slice(0, 220))
+    .filter(Boolean)
+    .slice(0, 8)
+    .map((l) => `• ${l}`)
+    .join("\n");
 
-  // Todo va al campo de indicaciones del plan (máximo 4,000 caracteres), para que el especialista lo edite.
-  const bloques = menus.map((m) => `${TIEMPOS_COMIDA.find((t) => t.id === m.tiempo)!.nombre.toUpperCase()}\n${m.opciones.map((o, i) => `Opción ${i + 1}: ${o}`).join("\n")}`);
-  let indicaciones = `${bloques.length ? `MENÚS DE EJEMPLO\n\n${bloques.join("\n\n")}\n\n` : ""}${g ? `RECOMENDACIONES\n${texto(g.indicaciones, 1200)}` : ""}`.trim();
-  if (indicaciones.length > 4000) indicaciones = indicaciones.slice(0, 3990).replace(/\s+\S*$/, "") + "…";
-
-  return Response.json({ nombre: g ? texto(g.nombre, 120) : "", indicaciones, hidratacion: g ? texto(g.hidratacion, 200) : "", incompleto: faltan > 0 || !g });
+  return Response.json({ nombre: texto(g.nombre, 120), menus, indicaciones, hidratacion: texto(g.hidratacion, 200), incompleto: faltan > 0 });
 }

@@ -150,6 +150,17 @@ export const PRIORIZAR = [
   "Proteína en el desayuno",
 ];
 
+export type MenuOpcion = { titulo: string; alimentos: string[] };
+export type MenuTiempo = { tiempo: TiempoComida; opciones: MenuOpcion[] };
+
+/** Nombre corto de cada grupo para mostrar las porciones de un tiempo de comida. */
+export const GRUPO_CORTO: Record<GrupoSmae, string> = {
+  verduras: "Verdura", frutas: "Fruta", cereales_sg: "Cereal", cereales_cg: "Cereal con grasa", leguminosas: "Leguminosa",
+  aoa_mb: "Proteína muy magra", aoa_b: "Proteína magra", aoa_m: "Proteína moderada en grasa", aoa_a: "Proteína alta en grasa",
+  leche_d: "Lácteo descremado", leche_s: "Lácteo semidescremado", leche_e: "Lácteo entero",
+  grasas_sp: "Grasa", grasas_cp: "Grasa con proteína", azucares_sg: "Azúcar", azucares_cg: "Azúcar con grasa",
+};
+
 /** Lo que el profesional guarda como plan de alimentación. */
 export type Dieta = {
   id: string;
@@ -167,6 +178,8 @@ export type Dieta = {
   evitar: string[];
   priorizar: string[];
   equivalentes: Equivalentes;
+  /** Menús de ejemplo por tiempo de comida (los propone la IA o el especialista). */
+  menus: MenuTiempo[];
   indicaciones: string;
   hidratacion: string;
   creado: string;
@@ -254,6 +267,14 @@ export function distribuirEquivalentes(meta: { proteina: number; carbohidratos: 
     for (const k of ["aoa_mb", "aoa_b", "aoa_m"] as const) delete dia[k];
     Object.assign(dia, base, fuente(nProteina), { cereales_sg: nCereales, grasas_cp: nGrasaCp, grasas_sp: nGrasaSp });
   };
+  // Con metas altas de carbohidratos, antes de cargar todo a cereales se suben fruta, leguminosas y lácteos
+  // (planes más variados y porciones realistas por comida).
+  const hcFaltante = meta.carbohidratos - aporte().hc;
+  if (!bajaHc && hcFaltante > 150) {
+    base.frutas = Math.min(4, (base.frutas ?? 0) + Math.round((hcFaltante - 150) / 60));
+    if (!keto) base.leguminosas = Math.min(vegano ? 7 : 3, (base.leguminosas ?? 0) + (hcFaltante > 220 ? 1 : 0));
+    if (!sinLacteos && hcFaltante > 260) base.leche_d = Math.min(2, (base.leche_d ?? 0) + 1);
+  }
   for (let vuelta = 0; vuelta < 4; vuelta++) {
     armar();
     const porProteina = vegano ? 8 : 7;

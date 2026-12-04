@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Calculator, LoaderCircle, Pencil, Plus, Salad, Sparkles, Square } from "lucide-react";
 import { VistaDieta } from "@/components/plan-alimentacion";
+import { MenusEjemplo } from "@/components/menus-ejemplo";
 import { Badge, Boton, Card, Confirmar, SeccionTitulo } from "@/components/kit";
 import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
 import { CONDICIONES, MEDICAMENTOS } from "@/data/cuestionario";
@@ -225,6 +226,7 @@ const VACIA: NuevaDieta = {
   evitar: [],
   priorizar: [],
   equivalentes: {},
+  menus: [],
   indicaciones: "",
   hidratacion: "",
 };
@@ -402,7 +404,7 @@ function EditorDieta({
     const base = metasCompletas();
     if (!base) return setAvisoArmado({ ok: false, texto: "Escribe la meta de proteína, carbohidratos y grasas (o calcula el requerimiento) para armar el plan." });
     const equivalentes = distribuirEquivalentes({ proteina: base.proteina_g!, carbohidratos: base.carbohidratos_g!, grasa: base.grasa_g! }, base.comidas, base);
-    const conEq = { ...base, equivalentes };
+    const conEq = { ...base, equivalentes, menus: [] };
     alCambiar(conEq);
     if (!conIA) {
       const t = totalesEquivalentes(equivalentes);
@@ -413,9 +415,9 @@ function EditorDieta({
       const token = await tokenDeSesion();
       const r = await fetch("/api/medico/dieta", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ paciente_id: pacienteId, plan: conEq }) }).catch(() => null);
       if (!r) throw new Error("Sin conexión. Revisa tu internet e intenta de nuevo.");
-      const res = (await r.json().catch(() => ({}))) as { nombre?: string; indicaciones?: string; hidratacion?: string; incompleto?: boolean; error?: string };
+      const res = (await r.json().catch(() => ({}))) as { nombre?: string; menus?: NuevaDieta["menus"]; indicaciones?: string; hidratacion?: string; incompleto?: boolean; error?: string };
       if (!r.ok) throw new Error(res.error ?? "La IA no pudo generar el plan.");
-      alCambiar({ ...conEq, nombre: d.nombre && d.nombre !== "Plan de alimentación" ? d.nombre : res.nombre || conEq.nombre, indicaciones: res.indicaciones ?? conEq.indicaciones, hidratacion: res.hidratacion || conEq.hidratacion });
+      alCambiar({ ...conEq, nombre: d.nombre && d.nombre !== "Plan de alimentación" ? d.nombre : res.nombre || conEq.nombre, menus: res.menus ?? [], indicaciones: res.indicaciones || conEq.indicaciones, hidratacion: res.hidratacion || conEq.hidratacion });
       setAvisoArmado(
         res.incompleto
           ? { ok: false, texto: "Plan generado en parte: la IA no completó algunos menús o las indicaciones (puede estar saturada). Complétalo a mano o vuelve a intentarlo." }
@@ -438,7 +440,7 @@ function EditorDieta({
 
   return (
     <Card className="space-y-6 border-2 border-primary/30">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_11rem]">
         <label className="text-sm font-medium">
           Nombre del plan
           <input className={CAMPO} maxLength={120} placeholder="Plan de reducción 1,600 kcal" value={d.nombre} onChange={(e) => alCambiar({ ...d, nombre: e.target.value })} />
@@ -450,6 +452,26 @@ function EditorDieta({
             {OBJETIVOS_DIETA.map((o) => (
               <option key={o}>{o}</option>
             ))}
+          </select>
+        </label>
+        <label className="text-sm font-medium">
+          Comidas al día
+          <select
+            className={CAMPO}
+            value={d.comidas}
+            onChange={(e) => {
+              const comidas = Number(e.target.value);
+              const habiaEq = Object.values(d.equivalentes).some((t) => Object.keys(t ?? {}).length);
+              // Si ya había equivalentes calculados, se recalculan para el nuevo número de comidas.
+              if (habiaEq && d.proteina_g && d.carbohidratos_g && d.grasa_g) {
+                alCambiar({ ...d, comidas, equivalentes: distribuirEquivalentes({ proteina: d.proteina_g, carbohidratos: d.carbohidratos_g, grasa: d.grasa_g }, comidas, d), menus: [] });
+                setAvisoArmado({ ok: true, texto: `Equivalentes recalculados para ${comidas} comidas al día.${d.menus.length ? " Vuelve a generar los menús de ejemplo." : ""}` });
+              } else alCambiar({ ...d, comidas, menus: d.menus.filter((m) => tiemposPara(comidas).includes(m.tiempo)) });
+            }}
+          >
+            <option value={3}>3 (sin colaciones)</option>
+            <option value={4}>4 (1 colación)</option>
+            <option value={5}>5 (2 colaciones)</option>
           </select>
         </label>
       </div>
@@ -546,14 +568,7 @@ function EditorDieta({
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm font-semibold">Distribución por equivalentes (SMAE)</p>
-          <label className="flex items-center gap-2 text-sm">
-            Comidas al día
-            <select className={cn(CAMPO, "mt-0 w-20")} value={d.comidas} onChange={(e) => alCambiar({ ...d, comidas: Number(e.target.value) })}>
-              {[3, 4, 5].map((n) => (
-                <option key={n}>{n}</option>
-              ))}
-            </select>
-          </label>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">{d.comidas} comidas al día</span>
         </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
@@ -619,10 +634,12 @@ function EditorDieta({
         </div>
       </div>
 
+      <MenusEjemplo menus={d.menus} equivalentes={d.equivalentes} comidas={d.comidas} editable alCambiar={(menus) => alCambiar({ ...d, menus })} />
+
       <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
         <label className="text-sm font-medium">
-          Indicaciones para el paciente
-          <textarea rows={d.indicaciones.length > 400 ? 14 : 5} maxLength={4000} placeholder="Ejemplos de menú, horarios, cómo combinar, qué hacer en reuniones…" className={cn(CAMPO, "h-auto py-2")} value={d.indicaciones} onChange={(e) => alCambiar({ ...d, indicaciones: e.target.value })} />
+          Recomendaciones para el paciente
+          <textarea rows={d.indicaciones.length > 300 ? 9 : 5} maxLength={4000} placeholder="Una por renglón: horarios, cómo intercambiar alimentos, qué hacer al comer fuera…" className={cn(CAMPO, "h-auto py-2")} value={d.indicaciones} onChange={(e) => alCambiar({ ...d, indicaciones: e.target.value })} />
         </label>
         <label className="text-sm font-medium">
           Hidratación

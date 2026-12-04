@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Droplets, Salad } from "lucide-react";
 import { Badge, Card } from "@/components/kit";
+import { MenusEjemplo } from "@/components/menus-ejemplo";
 import { GRUPOS_SMAE, porcentajes, TIEMPOS_COMIDA, totalesEquivalentes, type Dieta } from "@/data/nutricion-clinica";
 import { miDieta, misMedicos } from "@/lib/clinica";
 import { cn } from "@/lib/utils";
@@ -120,7 +121,13 @@ export function VistaDieta({ d, autor, compacta = false }: { d: Dieta; autor?: s
         </div>
       )}
 
-      {d.indicaciones && <p className="mt-5 whitespace-pre-wrap rounded-xl bg-muted px-4 py-3 text-sm leading-relaxed">{d.indicaciones}</p>}
+      {!compacta && (d.menus?.length ?? 0) > 0 && (
+        <div className="mt-6">
+          <MenusEjemplo menus={d.menus} equivalentes={d.equivalentes} comidas={d.comidas} />
+        </div>
+      )}
+
+      {d.indicaciones && <Recomendaciones texto={d.indicaciones} />}
       {d.hidratacion && (
         <p className="mt-3 flex items-center gap-2 text-sm">
           <Droplets className="size-4 text-primary" aria-hidden /> {d.hidratacion}
@@ -154,6 +161,29 @@ export function PlanAlimentacionPaciente({ nombreDe, compacta = false }: { nombr
   return (
     <div className="mb-10">
       <VistaDieta d={dieta} autor={nombreDe ? nombreDe(dieta.medico_id) : autor} compacta={compacta} />
+    </div>
+  );
+}
+
+/** Recomendaciones del especialista: en viñetas si vienen una por renglón; si no, como texto. */
+function Recomendaciones({ texto }: { texto: string }) {
+  const lineas = texto.split("\n").map((l) => l.trim()).filter(Boolean);
+  const vinetas = lineas.length > 1 && lineas.every((l) => /^[•\-*·]/.test(l));
+  return (
+    <div className="mt-6">
+      <p className="mb-2 text-sm font-semibold">Recomendaciones</p>
+      {vinetas ? (
+        <ul className="space-y-2 rounded-2xl border bg-muted/30 p-4 text-sm leading-relaxed">
+          {lineas.map((l, i) => (
+            <li key={i} className="flex gap-2.5">
+              <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+              <span>{l.replace(/^[•\-*·]\s*/, "")}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="whitespace-pre-wrap rounded-2xl border bg-muted/30 px-4 py-3 text-sm leading-relaxed">{texto}</p>
+      )}
     </div>
   );
 }

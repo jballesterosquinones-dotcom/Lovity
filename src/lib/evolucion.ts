@@ -21,7 +21,7 @@ export type Captura = {
 };
 
 export type VistaFoto = "frente" | "perfil" | "espalda" | "otra";
-export type FotoSeguimiento = { id: string; paciente_id: string; autor_id: string | null; fecha: string; vista: VistaFoto; nota: string; ruta: string; creado: string; url?: string };
+export type FotoSeguimiento = { id: string; paciente_id: string; autor_id: string | null; fecha: string; vista: VistaFoto; nota: string; ruta: string; creado: string; peso_kg?: number | null; url?: string };
 export const NOMBRE_VISTA: Record<VistaFoto, string> = { frente: "Frente", perfil: "Perfil", espalda: "Espalda", otra: "Otra" };
 
 function datos<T>(r: { data: T | null; error: { message: string } | null }): T {
@@ -90,17 +90,22 @@ export async function fotosDe(pacienteId: string): Promise<FotoSeguimiento[]> {
 }
 
 /** Sube una foto de seguimiento (se reduce a JPEG en el dispositivo) a la carpeta privada del paciente. */
-export async function subirFoto(f: { pacienteId: string; archivo: File; fecha: string; vista: VistaFoto; nota?: string }) {
+export async function subirFoto(f: { pacienteId: string; archivo: File; fecha: string; vista: VistaFoto; nota?: string; pesoKg?: number | null }) {
   const id = crypto.randomUUID();
   const ruta = `${f.pacienteId}/seguimiento/${id}.jpg`;
   const { blob } = await prepararImagen(f.archivo, 1600);
   const r = await cliente().storage.from("cuerpo").upload(ruta, blob, { contentType: "image/jpeg" });
   if (r.error) throw r.error;
   const { data: u } = await cliente().auth.getUser();
-  const ins = await cliente().from("fotos_seguimiento").insert({ id, paciente_id: f.pacienteId, autor_id: u.user?.id, fecha: f.fecha, vista: f.vista, nota: f.nota ?? "", ruta });
+  const peso = f.pesoKg && f.pesoKg >= 20 && f.pesoKg <= 400 ? Math.round(f.pesoKg * 10) / 10 : null;
+  const ins = await cliente().from("fotos_seguimiento").insert({ id, paciente_id: f.pacienteId, autor_id: u.user?.id, fecha: f.fecha, vista: f.vista, nota: f.nota ?? "", ruta, peso_kg: peso });
   if (ins.error) {
     await cliente().storage.from("cuerpo").remove([ruta]);
     throw ins.error;
+  }
+  // Si la sube el propio paciente, ese peso también entra a su historial (sin pisar uno que ya tenga ese día).
+  if (peso && u.user?.id === f.pacienteId && !(leerDatos().registro?.medidas ?? []).some((m) => m.fecha === f.fecha && m.pesoKg !== undefined)) {
+    guardarMedida({ fecha: f.fecha, pesoKg: peso });
   }
 }
 

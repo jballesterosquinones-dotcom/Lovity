@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Check, ChevronDown, ImagePlus, RefreshCw, Timer, X } from "lucide-react";
+import { Camera, Check, ChevronDown, ImagePlus, RefreshCw, Sparkles, Timer, X } from "lucide-react";
+import { prepararImagen } from "@/lib/composicion";
+import { limpiarFondo } from "@/lib/escaneo-corporal";
 import { Boton } from "@/components/kit";
 import { subirFoto, type FotoSeguimiento, type VistaFoto } from "@/lib/evolucion";
 import { cn } from "@/lib/utils";
@@ -51,7 +53,9 @@ export function Silueta({ vista, className }: { vista: VistaFoto; className?: st
   );
 }
 
-export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { pacienteId: string; fotos: FotoSeguimiento[]; fecha: string; nota: string; alSubir: () => void }) {
+export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, pesoKg, alSubir }: { pacienteId: string; fotos: FotoSeguimiento[]; fecha: string; nota: string; pesoKg: number | null; alSubir: () => void }) {
+  // Foto recién tomada o elegida: antes de guardarla se revisa (y se puede limpiar el fondo).
+  const [revisar, setRevisar] = useState<{ vista: VistaFoto; archivo: File } | null>(null);
   const [subiendo, setSubiendo] = useState<VistaFoto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [camara, setCamara] = useState<VistaFoto | null>(null);
@@ -67,7 +71,7 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { p
     setSubiendo(vista);
     setError(null);
     try {
-      await subirFoto({ pacienteId, archivo, fecha, vista, nota });
+      await subirFoto({ pacienteId, archivo, fecha, vista, nota, pesoKg });
       alSubir();
     } catch {
       setError("No se pudo subir la foto. Revisa tu conexión e intenta de nuevo.");
@@ -154,7 +158,7 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { p
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void subir(vistaGaleria, f);
+          if (f) setRevisar({ vista: vistaGaleria, archivo: f });
         }}
       />
       <input
@@ -166,7 +170,7 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { p
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void subir(vistaGaleria, f);
+          if (f) setRevisar({ vista: vistaGaleria, archivo: f });
         }}
       />
       {error && <p className="mt-2 text-sm text-risk">{error}</p>}
@@ -183,6 +187,18 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { p
         </ul>
       </details>
 
+      {revisar && (
+        <RevisarFoto
+          archivo={revisar.archivo}
+          titulo={POSTURAS.find((p) => p.vista === revisar.vista)?.titulo ?? "Otra foto"}
+          alCancelar={() => setRevisar(null)}
+          alGuardar={(f) => {
+            const v = revisar.vista;
+            setRevisar(null);
+            void subir(v, f);
+          }}
+        />
+      )}
       {camara && (
         <CamaraGuiada
           postura={POSTURAS.find((p) => p.vista === camara)!}
@@ -190,7 +206,7 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, alSubir }: { p
           alTomar={(f) => {
             const v = camara;
             setCamara(null);
-            void subir(v, f);
+            setRevisar({ vista: v, archivo: f });
           }}
           alUsarSistema={() => {
             setVistaGaleria(camara);
@@ -310,6 +326,110 @@ function CamaraGuiada({ postura, alCerrar, alTomar, alUsarSistema }: { postura: 
           </Boton>
         </div>
       )}
+    </div>,
+    document.body,
+  );
+}
+
+const FONDOS = [
+  { id: "#f3eee7", nombre: "Marfil" },
+  { id: "#ffffff", nombre: "Blanco" },
+  { id: "#d9d6d2", nombre: "Gris" },
+];
+
+/**
+ * Revisión de la foto antes de guardarla. "Limpiar fondo" quita el baño, la recámara, etc. con IA que corre en el
+ * propio dispositivo (la foto no se envía a ningún servicio externo).
+ */
+function RevisarFoto({ archivo, titulo, alCancelar, alGuardar }: { archivo: File; titulo: string; alCancelar: () => void; alGuardar: (f: File) => void }) {
+  const [original, setOriginal] = useState<{ lienzo: HTMLCanvasElement; url: string } | null>(null);
+  const [limpias, setLimpias] = useState<Record<string, { lienzo: HTMLCanvasElement; url: string }>>({});
+  const [modo, setModo] = useState<"original" | "limpia">("original");
+  const [fondo, setFondo] = useState(FONDOS[0].id);
+  const [procesando, setProcesando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    void prepararImagen(archivo, 1600)
+      .then(({ lienzo }) => vigente && setOriginal({ lienzo, url: lienzo.toDataURL("image/jpeg", 0.9) }))
+      .catch(() => vigente && setError("No pudimos abrir esta imagen. Intenta con otra."));
+    return () => {
+      vigente = false;
+    };
+  }, [archivo]);
+
+  const limpiar = async (color: string) => {
+    setFondo(color);
+    setModo("limpia");
+    setError(null);
+    if (limpias[color] || !original) return;
+    setProcesando(true);
+    try {
+      const r = await limpiarFondo(original.lienzo, color);
+      if (!r) {
+        setModo("original");
+        setError("No encontramos a una persona de cuerpo completo en la foto, así que no pudimos limpiar el fondo.");
+      } else setLimpias((l) => ({ ...l, [color]: { lienzo: r, url: r.toDataURL("image/jpeg", 0.9) } }));
+    } catch {
+      setModo("original");
+      setError("No se pudo limpiar el fondo en este dispositivo. Puedes guardar la foto original.");
+    } finally {
+      setProcesando(false);
+    }
+  };
+
+  const actual = modo === "limpia" ? limpias[fondo] : original;
+  const guardar = () => {
+    const lienzo = actual?.lienzo;
+    if (!lienzo) return;
+    lienzo.toBlob((b) => b && alGuardar(new File([b], "seguimiento.jpg", { type: "image/jpeg" })), "image/jpeg", 0.9);
+  };
+
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={`Revisar foto de ${titulo}`} className="fixed inset-0 z-[60] flex flex-col bg-espresso text-white">
+      <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <p className="font-semibold">Revisa tu foto · {titulo}</p>
+        <button type="button" aria-label="Cancelar" onClick={alCancelar} className="grid size-10 place-items-center rounded-full bg-white/10">
+          <X className="size-5" aria-hidden />
+        </button>
+      </div>
+      <div className="relative grid min-h-0 flex-1 place-items-center px-4">
+        {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
+        {actual ? <img src={actual.url} alt={`Foto de ${titulo}`} className="max-h-full max-w-full rounded-xl object-contain" /> : <p className="text-sm text-white/70">{error ?? "Abriendo foto…"}</p>}
+        {procesando && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-espresso/60 px-6 text-center">
+            <p className="flex items-center gap-2 font-semibold">
+              <Sparkles className="size-5 animate-pulse" aria-hidden /> Limpiando el fondo…
+            </p>
+            <p className="max-w-xs text-xs text-white/70">La primera vez tarda unos segundos: la IA se descarga y trabaja en tu dispositivo.</p>
+          </div>
+        )}
+      </div>
+      <div className="space-y-3 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {error && actual && <p className="rounded-xl bg-white/10 px-3 py-2 text-sm">{error}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setModo("original")} aria-pressed={modo === "original"} className={cn("h-10 rounded-full px-4 text-sm font-semibold", modo === "original" ? "bg-white text-espresso" : "bg-white/10")}>
+            Original
+          </button>
+          <button type="button" disabled={!original || procesando} onClick={() => void limpiar(fondo)} aria-pressed={modo === "limpia"} className={cn("inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50", modo === "limpia" ? "bg-gold text-espresso" : "bg-white/10")}>
+            <Sparkles className="size-4" aria-hidden /> Limpiar fondo con IA
+          </button>
+          {modo === "limpia" &&
+            FONDOS.map((f) => (
+              <button key={f.id} type="button" disabled={procesando} onClick={() => void limpiar(f.id)} aria-label={`Fondo ${f.nombre}`} aria-pressed={fondo === f.id} className={cn("size-8 rounded-full border-2", fondo === f.id ? "border-gold" : "border-white/30")} style={{ background: f.id }} />
+            ))}
+        </div>
+        <p className="text-xs text-white/60">La limpieza se hace en tu dispositivo: tu foto no se envía a ningún servicio de IA externo.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={alCancelar} className="h-12 rounded-xl bg-white/10 font-semibold">
+            Descartar
+          </button>
+          <button type="button" disabled={!actual || procesando} onClick={guardar} className="h-12 rounded-xl bg-gold font-semibold text-espresso disabled:opacity-50">
+            Guardar foto
+          </button>
+        </div>
+      </div>
     </div>,
     document.body,
   );

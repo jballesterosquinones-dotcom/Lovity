@@ -160,7 +160,7 @@ export function EvolucionPaciente({ pacienteId, datos, esMedico = false, yo }: {
         )}
       </section>
 
-      <FotosSeguimiento pacienteId={pacienteId} fotos={fotos} escaneos={escaneos} yo={yo ?? null} alCambiar={recargar} />
+      <FotosSeguimiento pacienteId={pacienteId} fotos={fotos} escaneos={escaneos} datos={datos} yo={yo ?? null} alCambiar={recargar} />
 
       <section>
         <SeccionTitulo cuenta={eventos.length}>Línea del tiempo</SeccionTitulo>
@@ -201,19 +201,31 @@ export function EvolucionPaciente({ pacienteId, datos, esMedico = false, yo }: {
 
 // ---------------------------------------------------------------- Fotos de seguimiento
 
-type FotoVista = { id: string; fecha: string; vista: VistaFoto; url: string; nota: string; borrable?: FotoSeguimiento };
+type FotoVista = { id: string; fecha: string; vista: VistaFoto; url: string; nota: string; peso?: number | null; borrable?: FotoSeguimiento };
+const conPeso = (f: { peso?: number | null }) => (f.peso ? ` · ${f.peso} kg` : "");
 
-function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { pacienteId: string; fotos: FotoSeguimiento[]; escaneos: Escaneo[]; yo: string | null; alCambiar: () => void }) {
-  const [subida, setSubida] = useState({ fecha: hoy(), nota: "" });
+function FotosSeguimiento({ pacienteId, fotos, escaneos, datos, yo, alCambiar }: { pacienteId: string; fotos: FotoSeguimiento[]; escaneos: Escaneo[]; datos: Datos | null; yo: string | null; alCambiar: () => void }) {
+  // Peso conocido en una fecha (registro, escaneo o una foto del mismo día), para sugerirlo al subir fotos.
+  const pesoConocido = (fecha: string): string => {
+    const p =
+      datos?.registro?.medidas?.find((m) => m.fecha === fecha && m.pesoKg)?.pesoKg ??
+      escaneos.find((e) => e.fecha.slice(0, 10) === fecha && e.peso_kg)?.peso_kg ??
+      fotos.find((f) => f.fecha.slice(0, 10) === fecha && f.peso_kg)?.peso_kg ??
+      (fecha === hoy() ? datos?.perfil?.pesoKg : undefined);
+    return p ? String(p) : "";
+  };
+  const [subida, setSubida] = useState(() => ({ fecha: hoy(), nota: "", peso: pesoConocido(hoy()) }));
+  const pesoNum = parseNumero(subida.peso);
+  const pesoValido = pesoNum != null && pesoNum >= 20 && pesoNum <= 400 ? pesoNum : null;
   const [vista, setVista] = useState<VistaFoto>("frente");
   const [grande, setGrande] = useState<FotoVista | null>(null);
 
   // Las fotos de los escaneos corporales también cuentan para el antes y después.
   const todas: FotoVista[] = [
-    ...fotos.filter((f) => f.url).map((f) => ({ id: f.id, fecha: f.fecha, vista: f.vista, url: f.url!, nota: f.nota, borrable: yo && (f.autor_id === yo || f.paciente_id === yo) ? f : undefined })),
+    ...fotos.filter((f) => f.url).map((f) => ({ id: f.id, fecha: f.fecha, vista: f.vista, url: f.url!, nota: f.nota, peso: f.peso_kg, borrable: yo && (f.autor_id === yo || f.paciente_id === yo) ? f : undefined })),
     ...escaneos.flatMap((e) => [
-      ...(e.urls?.frente ? [{ id: `${e.id}-f`, fecha: e.fecha.slice(0, 10), vista: "frente" as VistaFoto, url: e.urls.frente, nota: "Escaneo corporal" }] : []),
-      ...(e.urls?.perfil ? [{ id: `${e.id}-p`, fecha: e.fecha.slice(0, 10), vista: "perfil" as VistaFoto, url: e.urls.perfil, nota: "Escaneo corporal" }] : []),
+      ...(e.urls?.frente ? [{ id: `${e.id}-f`, fecha: e.fecha.slice(0, 10), vista: "frente" as VistaFoto, url: e.urls.frente, nota: "Escaneo corporal", peso: e.peso_kg }] : []),
+      ...(e.urls?.perfil ? [{ id: `${e.id}-p`, fecha: e.fecha.slice(0, 10), vista: "perfil" as VistaFoto, url: e.urls.perfil, nota: "Escaneo corporal", peso: e.peso_kg }] : []),
     ]),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha));
   const deVista = todas.filter((f) => f.vista === vista);
@@ -229,7 +241,11 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm font-medium">
             Fecha de las fotos
-            <input type="date" max={hoy()} className={cn(CAMPO, "w-44")} value={subida.fecha} onChange={(e) => setSubida({ ...subida, fecha: e.target.value })} />
+            <input type="date" max={hoy()} className={cn(CAMPO, "w-44")} value={subida.fecha} onChange={(e) => setSubida({ ...subida, fecha: e.target.value, peso: pesoConocido(e.target.value) || subida.peso })} />
+          </label>
+          <label className="text-sm font-medium">
+            Tu peso ese día (kg)
+            <input inputMode="decimal" className={cn(CAMPO, "w-36")} placeholder="p. ej. 82.5" value={subida.peso} onChange={(e) => setSubida({ ...subida, peso: e.target.value })} />
           </label>
           <label className="min-w-48 flex-1 text-sm font-medium">
             Nota (opcional)
@@ -237,9 +253,12 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
           </label>
         </div>
         <div className="mt-5">
-          <PosturasGuiadas pacienteId={pacienteId} fotos={fotos} fecha={subida.fecha} nota={subida.nota} alSubir={alCambiar} />
+          <PosturasGuiadas pacienteId={pacienteId} fotos={fotos} fecha={subida.fecha} nota={subida.nota} pesoKg={pesoValido} alSubir={alCambiar} />
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Las fotos son privadas: solo las ven el paciente y su especialista.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          ¿Tienes fotos de antes? Elige la fecha en que te las tomaste y escribe tu peso de ese día: así tu antes y después muestra también cuánto cambió. Las fotos son privadas: solo las ven el paciente y su especialista.
+        </p>
+        {subida.peso && !pesoValido && <p className="mt-1 text-xs text-risk">Revisa el peso: escribe un número entre 20 y 400 kg.</p>}
 
         {todas.length > 0 && (
           <>
@@ -255,7 +274,15 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
 
             {deVista.length >= 2 && antes && despues && (
               <div className="mt-4 rounded-2xl bg-muted/40 p-4">
-                <p className="font-semibold">Antes y después</p>
+                <p className="font-semibold">
+                  Antes y después
+                  {antes.peso && despues.peso && antes.id !== despues.id ? (
+                    <span className={cn("ml-2 rounded-full px-2 py-0.5 text-xs", despues.peso <= antes.peso ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>
+                      {despues.peso - antes.peso > 0 ? "+" : ""}
+                      {Math.round((despues.peso - antes.peso) * 10) / 10} kg
+                    </span>
+                  ) : null}
+                </p>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   {[
                     ["Antes", antes, setAntesId],
@@ -267,7 +294,7 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
                         <select aria-label={`Foto ${etq as string}`} className={cn(CAMPO, "mt-0 mb-2")} value={foto.id} onChange={(e) => (set as (id: string) => void)(e.target.value)}>
                           {deVista.map((x) => (
                             <option key={x.id} value={x.id}>
-                              {etq as string}: {fechaLarga(x.fecha)}
+                              {etq as string}: {fechaLarga(x.fecha)}{conPeso(x)}
                             </option>
                           ))}
                         </select>
@@ -285,7 +312,10 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
                 <button key={f.id} type="button" onClick={() => setGrande(f)} className="group relative overflow-hidden rounded-xl text-left">
                   {/* eslint-disable-next-line @next/next/no-img-element -- foto privada con URL firmada */}
                   <img src={f.url} alt={`${NOMBRE_VISTA[f.vista]}, ${fechaLarga(f.fecha)}`} className="aspect-[3/4] w-full object-cover transition group-hover:scale-105" />
-                  <span className="absolute inset-x-0 bottom-0 bg-espresso/70 px-2 py-1 text-[11px] text-white">{fechaLarga(f.fecha)}</span>
+                  <span className="absolute inset-x-0 bottom-0 bg-espresso/70 px-2 py-1 text-[11px] text-white">
+                    {fechaLarga(f.fecha)}
+                    {f.peso ? <b className="block">{f.peso} kg</b> : null}
+                  </span>
                 </button>
               ))}
             </div>
@@ -300,7 +330,7 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
             <img src={grande.url} alt={`${NOMBRE_VISTA[grande.vista]}, ${fechaLarga(grande.fecha)}`} className="max-h-[80vh] rounded-xl object-contain" />
             <div className="mt-2 flex items-center justify-between gap-3 text-sm text-white">
               <span>
-                {NOMBRE_VISTA[grande.vista]} · {fechaLarga(grande.fecha)}
+                {NOMBRE_VISTA[grande.vista]} · {fechaLarga(grande.fecha)}{conPeso(grande)}
                 {grande.nota ? ` · ${grande.nota}` : ""}
               </span>
               <span className="flex gap-2">

@@ -338,3 +338,46 @@ export function riesgos(c: Composicion, cinturaCm: number | null, sexo: "F" | "M
     cinturaCadera: c.cintura_cadera === null ? null : c.cintura_cadera >= (sexo === "M" ? 0.9 : 0.85) ? "riesgo" : "ok",
   };
 }
+
+/**
+ * Limpia el fondo de una foto de seguimiento (baño, recámara…) dejando solo a la persona sobre un color liso.
+ * Corre completo en el dispositivo con el mismo modelo de MediaPipe: la foto no sale del teléfono.
+ * Devuelve null si no encuentra a una persona en la foto.
+ */
+export async function limpiarFondo(origen: HTMLCanvasElement, fondo: string): Promise<HTMLCanvasElement | null> {
+  const d = await cargarModelo();
+  const r = d.detect(origen);
+  const m = r.segmentationMasks?.[0];
+  if (!r.landmarks[0] || !m) {
+    m?.close();
+    return null;
+  }
+  const f = m.getAsFloat32Array();
+  const lienzoMascara = document.createElement("canvas");
+  lienzoMascara.width = m.width;
+  lienzoMascara.height = m.height;
+  const ctxM = lienzoMascara.getContext("2d")!;
+  const datos = ctxM.createImageData(m.width, m.height);
+  // Borde suave: transición entre 30 % y 70 % de confianza para que no se vea recortado.
+  for (let i = 0; i < f.length; i++) datos.data[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, (f[i] - 0.3) / 0.4)) * 255);
+  m.close();
+  ctxM.putImageData(datos, 0, 0);
+
+  const persona = document.createElement("canvas");
+  persona.width = origen.width;
+  persona.height = origen.height;
+  const ctxP = persona.getContext("2d")!;
+  ctxP.drawImage(origen, 0, 0);
+  ctxP.globalCompositeOperation = "destination-in";
+  ctxP.filter = "blur(1px)";
+  ctxP.drawImage(lienzoMascara, 0, 0, origen.width, origen.height);
+
+  const final = document.createElement("canvas");
+  final.width = origen.width;
+  final.height = origen.height;
+  const ctxF = final.getContext("2d")!;
+  ctxF.fillStyle = fondo;
+  ctxF.fillRect(0, 0, final.width, final.height);
+  ctxF.drawImage(persona, 0, 0);
+  return final;
+}

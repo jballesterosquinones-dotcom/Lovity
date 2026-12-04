@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarPlus, ChevronRight, HeartHandshake } from "lucide-react";
+import { CalendarPlus, Camera, ChevronRight, HeartHandshake } from "lucide-react";
 import { misCitas, type Cita } from "@/lib/agenda";
 import { misMedicos, type MedicoVinculado } from "@/lib/clinica";
 import { useNube } from "@/lib/nube";
@@ -55,6 +55,22 @@ export function TarjetaEspecialistaInicio({ className }: { className?: string })
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{titulo}</span>
         <span className="block text-sm text-muted-foreground first-letter:uppercase">{detalle}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />
+    </Link>
+  );
+}
+
+/** Acceso a "Mi evolución" desde Inicio (en el celular no está en la barra): fotos de seguimiento y avance. */
+export function TarjetaFotosInicio({ className }: { className?: string }) {
+  return (
+    <Link href="/evolucion" className={cn("group flex items-center gap-4 rounded-2xl border bg-card p-5 transition hover:border-primary/40", className)}>
+      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-gold/20 text-espresso">
+        <Camera className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Mi evolución y fotos de seguimiento</span>
+        <span className="block text-sm text-muted-foreground">Tómate tus fotos de frente, perfil y espalda y compara tu antes y después.</span>
       </span>
       <ChevronRight className="size-5 shrink-0 text-primary transition group-hover:translate-x-0.5" aria-hidden />
     </Link>

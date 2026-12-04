@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, Camera, ClipboardPlus, FlaskConical, ImagePlus, Pill, Ruler, Salad, Scale, Stethoscope, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, Camera, ClipboardPlus, FlaskConical, Pill, Ruler, Salad, Scale, Stethoscope, Trash2, X } from "lucide-react";
 import { GraficaLinea } from "@/components/graficas";
+import { PosturasGuiadas } from "@/components/fotos-guiadas";
 import { Badge, Boton, Card, SeccionTitulo } from "@/components/kit";
 import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
 import { NOMBRE_TIPO, type Dieta } from "@/data/nutricion-clinica";
 import { parseNumero } from "@/lib/calculos";
 import { dietasDe, indicacionesDe, type Indicacion } from "@/lib/clinica";
 import { escaneosDe, type Escaneo } from "@/lib/composicion";
-import { borrarCaptura, borrarFoto, capturasDe, fotosDe, guardarCaptura, NOMBRE_VISTA, subirFoto, type Captura, type FotoSeguimiento, type VistaFoto } from "@/lib/evolucion";
+import { borrarCaptura, borrarFoto, capturasDe, fotosDe, guardarCaptura, NOMBRE_VISTA, type Captura, type FotoSeguimiento, type VistaFoto } from "@/lib/evolucion";
 import { cliente } from "@/lib/nube";
 import type { Datos } from "@/lib/tipos";
 import { cn } from "@/lib/utils";
@@ -203,10 +204,7 @@ export function EvolucionPaciente({ pacienteId, datos, esMedico = false, yo }: {
 type FotoVista = { id: string; fecha: string; vista: VistaFoto; url: string; nota: string; borrable?: FotoSeguimiento };
 
 function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { pacienteId: string; fotos: FotoSeguimiento[]; escaneos: Escaneo[]; yo: string | null; alCambiar: () => void }) {
-  const archivo = useRef<HTMLInputElement>(null);
-  const [subida, setSubida] = useState({ fecha: hoy(), vista: "frente" as VistaFoto, nota: "" });
-  const [estado, setEstado] = useState<string | null>(null);
-  const [subiendo, setSubiendo] = useState(false);
+  const [subida, setSubida] = useState({ fecha: hoy(), nota: "" });
   const [vista, setVista] = useState<VistaFoto>("frente");
   const [grande, setGrande] = useState<FotoVista | null>(null);
 
@@ -230,51 +228,18 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, yo, alCambiar }: { paci
       <Card>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm font-medium">
-            Fecha
-            <input type="date" max={hoy()} className={cn(CAMPO, "w-40")} value={subida.fecha} onChange={(e) => setSubida({ ...subida, fecha: e.target.value })} />
+            Fecha de las fotos
+            <input type="date" max={hoy()} className={cn(CAMPO, "w-44")} value={subida.fecha} onChange={(e) => setSubida({ ...subida, fecha: e.target.value })} />
           </label>
-          <label className="text-sm font-medium">
-            Vista
-            <select className={cn(CAMPO, "w-32")} value={subida.vista} onChange={(e) => setSubida({ ...subida, vista: e.target.value as VistaFoto })}>
-              {Object.entries(NOMBRE_VISTA).map(([v, n]) => (
-                <option key={v} value={v}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="min-w-40 flex-1 text-sm font-medium">
+          <label className="min-w-48 flex-1 text-sm font-medium">
             Nota (opcional)
-            <input maxLength={200} className={CAMPO} placeholder="Misma ropa y luz que la vez anterior" value={subida.nota} onChange={(e) => setSubida({ ...subida, nota: e.target.value })} />
+            <input maxLength={200} className={CAMPO} placeholder="p. ej. en ayunas, misma ropa que la vez anterior" value={subida.nota} onChange={(e) => setSubida({ ...subida, nota: e.target.value })} />
           </label>
-          <Boton onClick={() => archivo.current?.click()} disabled={subiendo}>
-            <ImagePlus className="size-4" aria-hidden /> {subiendo ? "Subiendo…" : "Subir foto"}
-          </Boton>
-          <input
-            ref={archivo}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = "";
-              if (!f) return;
-              setSubiendo(true);
-              setEstado(null);
-              try {
-                await subirFoto({ pacienteId, archivo: f, ...subida });
-                setSubida({ ...subida, nota: "" });
-                alCambiar();
-              } catch {
-                setEstado("No se pudo subir la foto. Intenta con otra o revisa tu conexión.");
-              } finally {
-                setSubiendo(false);
-              }
-            }}
-          />
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Las fotos son privadas: solo las ven el paciente y su especialista. Para comparar, usa la misma ropa, luz y distancia.</p>
-        {estado && <p className="mt-2 text-sm text-risk">{estado}</p>}
+        <div className="mt-5">
+          <PosturasGuiadas pacienteId={pacienteId} fotos={fotos} fecha={subida.fecha} nota={subida.nota} alSubir={alCambiar} />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Las fotos son privadas: solo las ven el paciente y su especialista.</p>
 
         {todas.length > 0 && (
           <>

@@ -17,7 +17,7 @@ import { DatosCompletos } from "@/components/datos-completos";
 import { ProximoEstudioCard } from "@/components/seguimiento";
 import { TarjetaGlucosaInicio } from "@/components/diabetes-panel";
 import { TarjetaHistoriaPaciente } from "@/components/historia-tarjetas";
-import { TarjetaEspecialistaInicio } from "@/components/especialista-inicio";
+import { TarjetaEspecialistaInicio, TarjetaFotosInicio } from "@/components/especialista-inicio";
 import { TarjetaEscaneoInicio } from "@/components/composicion-corporal";
 import { calcularPrioridades } from "@/lib/prioridades";
 import { useDatos } from "@/lib/store";
@@ -232,6 +232,7 @@ function Tablero({ datos }: { datos: Datos }) {
       {completitud.porcentaje < 100 && <DatosCompletos c={completitud} className="mt-4" />}
 
       <TarjetaEspecialistaInicio className="mt-8" />
+      <TarjetaFotosInicio className="mt-4" />
       <TarjetaHistoriaPaciente className="mt-4" />
       <TarjetaGlucosaInicio />
       <TarjetaEscaneoInicio />

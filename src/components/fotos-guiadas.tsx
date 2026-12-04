@@ -6,7 +6,7 @@ import { Camera, Check, ChevronDown, ImagePlus, RefreshCw, Sparkles, Timer, X } 
 import { prepararImagen } from "@/lib/composicion";
 import { limpiarFondo } from "@/lib/escaneo-corporal";
 import { Boton } from "@/components/kit";
-import { subirFoto, type FotoSeguimiento, type VistaFoto } from "@/lib/evolucion";
+import { subirFoto, type VistaFoto } from "@/lib/evolucion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -53,7 +53,7 @@ export function Silueta({ vista, className }: { vista: VistaFoto; className?: st
   );
 }
 
-export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, pesoKg, alSubir }: { pacienteId: string; fotos: FotoSeguimiento[]; fecha: string; nota: string; pesoKg: number | null; alSubir: () => void }) {
+export function PosturasGuiadas({ pacienteId, fecha, nota, pesoKg, alSubir }: { pacienteId: string; fecha: string; nota: string; pesoKg: number | null; alSubir: (vista: VistaFoto) => void }) {
   // Foto recién tomada o elegida: antes de guardarla se revisa (y se puede limpiar el fondo).
   const [revisar, setRevisar] = useState<{ vista: VistaFoto; archivo: File } | null>(null);
   const [subiendo, setSubiendo] = useState<VistaFoto | null>(null);
@@ -64,15 +64,18 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, pesoKg, alSubi
   const camaraSistema = useRef<HTMLInputElement>(null);
   const [vistaGaleria, setVistaGaleria] = useState<VistaFoto>("frente");
 
-  const delDia = (v: VistaFoto) => fotos.find((f) => f.fecha === fecha && f.vista === v && f.url);
-  const hechas = POSTURAS.filter((p) => delDia(p.vista)).length;
+  // Aviso de la última foto guardada; las tarjetas vuelven a quedar listas para la siguiente.
+  const [guardada, setGuardada] = useState<string | null>(null);
 
   const subir = async (vista: VistaFoto, archivo: File) => {
     setSubiendo(vista);
     setError(null);
+    setGuardada(null);
     try {
       await subirFoto({ pacienteId, archivo, fecha, vista, nota, pesoKg });
-      alSubir();
+      const nombre = POSTURAS.find((p) => p.vista === vista)?.titulo.toLowerCase() ?? "la foto";
+      setGuardada(`Listo: guardamos tu foto de ${nombre} del ${new Date(`${fecha}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}${pesoKg ? ` (${pesoKg} kg)` : ""}. La ves abajo, en tu historial.`);
+      alSubir(vista);
     } catch {
       setError("No se pudo subir la foto. Revisa tu conexión e intenta de nuevo.");
     } finally {
@@ -84,28 +87,19 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, pesoKg, alSubi
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold">Posturas recomendadas</p>
-        <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", hechas === POSTURAS.length ? "bg-ok-soft text-ok" : "bg-muted text-muted-foreground")}>
-          {hechas} de {POSTURAS.length} del {new Date(`${fecha}T12:00:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}
-        </span>
       </div>
+      {guardada && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-ok-soft px-4 py-3 text-sm text-ok">
+          <Check className="mt-0.5 size-4 shrink-0" aria-hidden /> {guardada}
+        </p>
+      )}
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {POSTURAS.map((p) => {
-          const hecha = delDia(p.vista);
           return (
-            <div key={p.vista} className={cn("flex flex-col rounded-2xl border p-4", hecha ? "border-ok/40 bg-ok-soft/30" : "bg-card")}>
+            <div key={p.vista} className="flex flex-col rounded-2xl border bg-card p-4">
               <div className="flex items-start gap-3">
                 <div className="relative grid h-24 w-16 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted/60">
-                  {hecha ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- foto privada con URL firmada
-                    <img src={hecha.url} alt={`${p.titulo} del día`} className="size-full object-cover" />
-                  ) : (
-                    <Silueta vista={p.vista} className="h-20 text-primary/35" />
-                  )}
-                  {hecha && (
-                    <span className="absolute right-1 bottom-1 grid size-5 place-items-center rounded-full bg-ok text-white">
-                      <Check className="size-3" aria-hidden />
-                    </span>
-                  )}
+                  <Silueta vista={p.vista} className="h-20 text-primary/35" />
                 </div>
                 <div className="min-w-0">
                   <p className="font-semibold">{p.titulo}</p>
@@ -121,7 +115,7 @@ export function PosturasGuiadas({ pacienteId, fotos, fecha, nota, pesoKg, alSubi
                     setVistaGaleria(p.vista);
                     camaraSistema.current?.click();
                   }} className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-                  <Camera className="size-4" aria-hidden /> {subiendo === p.vista ? "Subiendo…" : hecha ? "Repetir" : "Tomar foto"}
+                  <Camera className="size-4" aria-hidden /> {subiendo === p.vista ? "Subiendo…" : "Tomar foto"}
                 </button>
                 <button
                   type="button"
@@ -386,46 +380,59 @@ function RevisarFoto({ archivo, titulo, alCancelar, alGuardar }: { archivo: File
     lienzo.toBlob((b) => b && alGuardar(new File([b], "seguimiento.jpg", { type: "image/jpeg" })), "image/jpeg", 0.9);
   };
 
+  // Ventana compacta y centrada: la foto siempre se ve completa (alto máximo según la pantalla).
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Revisar foto de ${titulo}`} className="fixed inset-0 z-[60] flex flex-col bg-espresso text-white">
-      <div className="flex items-center justify-between gap-3 px-4 py-3">
-        <p className="font-semibold">Revisa tu foto · {titulo}</p>
-        <button type="button" aria-label="Cancelar" onClick={alCancelar} className="grid size-10 place-items-center rounded-full bg-white/10">
-          <X className="size-5" aria-hidden />
-        </button>
-      </div>
-      <div className="relative grid min-h-0 flex-1 place-items-center px-4">
-        {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL) */}
-        {actual ? <img src={actual.url} alt={`Foto de ${titulo}`} className="max-h-full max-w-full rounded-xl object-contain" /> : <p className="text-sm text-white/70">{error ?? "Abriendo foto…"}</p>}
-        {procesando && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-espresso/60 px-6 text-center">
-            <p className="flex items-center gap-2 font-semibold">
-              <Sparkles className="size-5 animate-pulse" aria-hidden /> Limpiando el fondo…
-            </p>
-            <p className="max-w-xs text-xs text-white/70">La primera vez tarda unos segundos: la IA se descarga y trabaja en tu dispositivo.</p>
-          </div>
-        )}
-      </div>
-      <div className="space-y-3 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {error && actual && <p className="rounded-xl bg-white/10 px-3 py-2 text-sm">{error}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setModo("original")} aria-pressed={modo === "original"} className={cn("h-10 rounded-full px-4 text-sm font-semibold", modo === "original" ? "bg-white text-espresso" : "bg-white/10")}>
+    <div role="dialog" aria-modal="true" aria-label={`Revisar foto de ${titulo}`} className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4" onClick={alCancelar}>
+      <div className="flex max-h-[94dvh] w-full max-w-sm flex-col rounded-2xl bg-card p-4 text-foreground shadow-elevated" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-semibold">Revisa tu foto · {titulo}</p>
+          <button type="button" aria-label="Cancelar" onClick={alCancelar} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+
+        <div className="relative mt-3 grid min-h-40 place-items-center overflow-hidden rounded-xl bg-muted/60">
+          {actual ? (
+            // eslint-disable-next-line @next/next/no-img-element -- vista previa local (data URL)
+            <img src={actual.url} alt={`Foto de ${titulo}`} className="block max-h-[55dvh] w-auto max-w-full object-contain" />
+          ) : (
+            <p className="p-6 text-center text-sm text-muted-foreground">{error ?? "Abriendo foto…"}</p>
+          )}
+          {procesando && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-card/80 px-6 text-center">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Sparkles className="size-4 animate-pulse text-gold" aria-hidden /> Limpiando el fondo…
+              </p>
+              <p className="text-xs text-muted-foreground">La primera vez tarda unos segundos.</p>
+            </div>
+          )}
+        </div>
+
+        {error && actual && <p className="mt-3 rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn">{error}</p>}
+
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Versión de la foto">
+          <button type="button" aria-pressed={modo === "original"} onClick={() => setModo("original")} className={cn("h-9 rounded-lg text-sm font-semibold", modo === "original" ? "bg-card shadow-sm" : "text-muted-foreground")}>
             Original
           </button>
-          <button type="button" disabled={!original || procesando} onClick={() => void limpiar(fondo)} aria-pressed={modo === "limpia"} className={cn("inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold disabled:opacity-50", modo === "limpia" ? "bg-gold text-espresso" : "bg-white/10")}>
-            <Sparkles className="size-4" aria-hidden /> Limpiar fondo con IA
+          <button type="button" aria-pressed={modo === "limpia"} disabled={!original || procesando} onClick={() => void limpiar(fondo)} className={cn("inline-flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold disabled:opacity-50", modo === "limpia" ? "bg-card shadow-sm" : "text-muted-foreground")}>
+            <Sparkles className="size-4 text-gold" aria-hidden /> Sin fondo (IA)
           </button>
-          {modo === "limpia" &&
-            FONDOS.map((f) => (
-              <button key={f.id} type="button" disabled={procesando} onClick={() => void limpiar(f.id)} aria-label={`Fondo ${f.nombre}`} aria-pressed={fondo === f.id} className={cn("size-8 rounded-full border-2", fondo === f.id ? "border-gold" : "border-white/30")} style={{ background: f.id }} />
-            ))}
         </div>
-        <p className="text-xs text-white/60">La limpieza se hace en tu dispositivo: tu foto no se envía a ningún servicio de IA externo.</p>
-        <div className="grid grid-cols-2 gap-2">
-          <button type="button" onClick={alCancelar} className="h-12 rounded-xl bg-white/10 font-semibold">
+        {modo === "limpia" && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+            Fondo:
+            {FONDOS.map((f) => (
+              <button key={f.id} type="button" disabled={procesando} onClick={() => void limpiar(f.id)} aria-label={`Fondo ${f.nombre}`} aria-pressed={fondo === f.id} className={cn("size-6 rounded-full border-2", fondo === f.id ? "border-primary" : "border-border")} style={{ background: f.id }} />
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-[11px] leading-snug text-muted-foreground">La IA trabaja en tu dispositivo: la foto no se envía a ningún servicio externo.</p>
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={alCancelar} className="h-11 rounded-xl border text-sm font-semibold hover:bg-muted">
             Descartar
           </button>
-          <button type="button" disabled={!actual || procesando} onClick={guardar} className="h-12 rounded-xl bg-gold font-semibold text-espresso disabled:opacity-50">
+          <button type="button" disabled={!actual || procesando} onClick={guardar} className="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
             Guardar foto
           </button>
         </div>

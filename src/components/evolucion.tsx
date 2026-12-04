@@ -228,7 +228,10 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, datos, yo, alCambiar }:
       ...(e.urls?.perfil ? [{ id: `${e.id}-p`, fecha: e.fecha.slice(0, 10), vista: "perfil" as VistaFoto, url: e.urls.perfil, nota: "Escaneo corporal", peso: e.peso_kg }] : []),
     ]),
   ].sort((a, b) => a.fecha.localeCompare(b.fecha));
-  const deVista = todas.filter((f) => f.vista === vista);
+  // Si la vista elegida no tiene fotos, se muestra la primera que sí tenga (antes no se veía nada).
+  const vistasConFotos = (Object.keys(NOMBRE_VISTA) as VistaFoto[]).filter((v) => todas.some((f) => f.vista === v));
+  const vistaActiva = vistasConFotos.includes(vista) ? vista : (vistasConFotos[0] ?? vista);
+  const deVista = todas.filter((f) => f.vista === vistaActiva);
   const [antesId, setAntesId] = useState<string | null>(null);
   const [despuesId, setDespuesId] = useState<string | null>(null);
   const antes = deVista.find((f) => f.id === antesId) ?? deVista[0];
@@ -253,7 +256,12 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, datos, yo, alCambiar }:
           </label>
         </div>
         <div className="mt-5">
-          <PosturasGuiadas pacienteId={pacienteId} fotos={fotos} fecha={subida.fecha} nota={subida.nota} pesoKg={pesoValido} alSubir={alCambiar} />
+          <PosturasGuiadas pacienteId={pacienteId} fecha={subida.fecha} nota={subida.nota} pesoKg={pesoValido} alSubir={(v) => {
+              setVista(v);
+              setAntesId(null);
+              setDespuesId(null);
+              alCambiar();
+            }} />
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           ¿Tienes fotos de antes? Elige la fecha en que te las tomaste y escribe tu peso de ese día: así tu antes y después muestra también cuánto cambió. Las fotos son privadas: solo las ven el paciente y su especialista.
@@ -266,7 +274,7 @@ function FotosSeguimiento({ pacienteId, fotos, escaneos, datos, yo, alCambiar }:
               {(Object.keys(NOMBRE_VISTA) as VistaFoto[])
                 .filter((v) => todas.some((f) => f.vista === v))
                 .map((v) => (
-                  <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)} className={cn("h-8 rounded-full border px-3 text-xs font-semibold", vista === v ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>
+                  <button key={v} type="button" aria-pressed={vistaActiva === v} onClick={() => setVista(v)} className={cn("h-8 rounded-full border px-3 text-xs font-semibold", vistaActiva === v ? "border-primary bg-primary text-primary-foreground" : "bg-card")}>
                     {NOMBRE_VISTA[v]}
                   </button>
                 ))}

@@ -173,3 +173,120 @@ export type Dieta = {
   actualizado: string;
 };
 export type NuevaDieta = Omit<Dieta, "id" | "medico_id" | "paciente_id" | "estado" | "creado" | "actualizado">;
+
+// ---------------------------------------------------------------- Distribución automática de equivalentes
+
+/** Tiempos de comida según cuántas comidas hace al día (3: sin colaciones; 4: una; 5: dos). */
+export const tiemposPara = (comidas: number): TiempoComida[] =>
+  comidas <= 3 ? ["desayuno", "comida", "cena"] : comidas === 4 ? ["desayuno", "colacion", "comida", "cena"] : ["desayuno", "colacion", "comida", "colacion_tarde", "cena"];
+
+// Peso relativo de cada grupo en cada tiempo de comida (cómo se suele repartir en un plan mexicano).
+const PESOS: Record<string, Record<TiempoComida, number>> = {
+  verduras: { desayuno: 1, colacion: 0.5, comida: 2, colacion_tarde: 0.5, cena: 1.5 },
+  frutas: { desayuno: 1, colacion: 1, comida: 0, colacion_tarde: 1, cena: 0.3 },
+  cereales: { desayuno: 1, colacion: 0.3, comida: 1.3, colacion_tarde: 0.3, cena: 0.8 },
+  leguminosas: { desayuno: 0.3, colacion: 0, comida: 1, colacion_tarde: 0, cena: 0.5 },
+  aoa: { desayuno: 1, colacion: 0.3, comida: 1.5, colacion_tarde: 0.3, cena: 1 },
+  leche: { desayuno: 1, colacion: 0.3, comida: 0, colacion_tarde: 0.6, cena: 0.3 },
+  grasas_sp: { desayuno: 1, colacion: 0.2, comida: 1.2, colacion_tarde: 0.2, cena: 1 },
+  grasas_cp: { desayuno: 0.3, colacion: 1, comida: 0, colacion_tarde: 1, cena: 0.2 },
+};
+const familia = (g: GrupoSmae) => (g.startsWith("aoa") ? "aoa" : g.startsWith("leche") ? "leche" : g.startsWith("cereales") ? "cereales" : g);
+
+/** Reparte `n` equivalentes enteros entre los tiempos según sus pesos (método del residuo mayor). */
+function repartir(n: number, tiempos: TiempoComida[], pesos: Record<TiempoComida, number>): Partial<Record<TiempoComida, number>> {
+  const total = tiempos.reduce((s, t) => s + pesos[t], 0) || 1;
+  const exactos = tiempos.map((t) => ({ t, x: (n * pesos[t]) / total }));
+  const salida = Object.fromEntries(exactos.map(({ t, x }) => [t, Math.floor(x)])) as Record<TiempoComida, number>;
+  let faltan = n - Object.values(salida).reduce((s, v) => s + v, 0);
+  for (const { t } of [...exactos].sort((a, b) => b.x - Math.floor(b.x) - (a.x - Math.floor(a.x)))) {
+    if (faltan <= 0) break;
+    salida[t]++;
+    faltan--;
+  }
+  return salida;
+}
+
+/**
+ * Distribución de equivalentes SMAE que cuadra con la meta de proteína, carbohidratos y grasas, respetando el estilo
+ * de alimentación (vegetariana, vegana, sin lácteos, cetogénica, baja en carbohidratos) y lo que se quiere priorizar.
+ * Es un cálculo determinista (no IA): el profesional lo revisa y ajusta en la tabla.
+ */
+export function distribuirEquivalentes(meta: { proteina: number; carbohidratos: number; grasa: number }, comidas: number, d: { patron: string[]; evitar: string[]; priorizar: string[] }): Equivalentes {
+  const tiene = (l: string[], x: string) => l.includes(x);
+  const vegano = tiene(d.patron, "Vegana");
+  const vegetariano = vegano || tiene(d.patron, "Vegetariana");
+  const keto = tiene(d.patron, "Cetogénica");
+  const bajaHc = keto || tiene(d.patron, "Baja en carbohidratos");
+  const sinLacteos = vegano || keto || tiene(d.patron, "Sin lactosa") || tiene(d.evitar, "Lácteos");
+  const sinCarneRoja = vegetariano || tiene(d.evitar, "Carnes rojas");
+
+  const dia: Partial<Record<GrupoSmae, number>> = {};
+  dia.verduras = tiene(d.priorizar, "Verduras en cada comida") || keto ? 6 : 5;
+  dia.frutas = keto ? 0 : bajaHc ? 1 : tiene(d.priorizar, "Fruta entera") ? 3 : 2;
+  dia.leche_d = sinLacteos ? 0 : tiene(d.priorizar, "Lácteos bajos en grasa") ? 2 : 1;
+  dia.leguminosas = keto ? 0 : vegano ? 3 : vegetariano || tiene(d.priorizar, "Leguminosas") ? 2 : 1;
+
+  const aporte = () => {
+    let p = 0, hc = 0, l = 0;
+    for (const g of GRUPOS_SMAE) {
+      const n = dia[g.id] ?? 0;
+      p += n * g.p;
+      hc += n * g.hc;
+      l += n * g.l;
+    }
+    return { p, hc, l };
+  };
+
+  const base = { ...dia };
+  const fuente = (n: number) => {
+    // Reparte `n` equivalentes de proteína entre las fuentes que permite el estilo de alimentación.
+    if (vegano) return { leguminosas: (base.leguminosas ?? 0) + n };
+    if (vegetariano) return { aoa_m: Math.min(4, n), leguminosas: (base.leguminosas ?? 0) + Math.max(0, n - 4) };
+    if (keto) return { aoa_m: Math.ceil(n / 2), aoa_b: Math.floor(n / 2) };
+    const mb = Math.ceil(n * (sinCarneRoja ? 0.6 : 0.5));
+    return { aoa_mb: mb, aoa_b: n - mb };
+  };
+  // Ajuste fino: proteína, carbohidratos y grasas se influyen entre sí (los cereales también aportan proteína),
+  // así que se recalcula unas veces hasta que cuadra.
+  let nProteina = 0, nCereales = 0, nGrasaCp = 0, nGrasaSp = 0;
+  const armar = () => {
+    for (const k of ["aoa_mb", "aoa_b", "aoa_m"] as const) delete dia[k];
+    Object.assign(dia, base, fuente(nProteina), { cereales_sg: nCereales, grasas_cp: nGrasaCp, grasas_sp: nGrasaSp });
+  };
+  for (let vuelta = 0; vuelta < 4; vuelta++) {
+    armar();
+    const porProteina = vegano ? 8 : 7;
+    nProteina = Math.max(0, nProteina + Math.round((meta.proteina - aporte().p) / porProteina));
+    armar();
+    nCereales = keto ? 0 : Math.max(0, nCereales + Math.round((meta.carbohidratos - aporte().hc) / 15));
+    armar();
+    const faltaL = meta.grasa - aporte().l + nGrasaCp * 5 + nGrasaSp * 5;
+    nGrasaCp = Math.max(0, vegano || keto || tiene(d.priorizar, "Grasas saludables") ? Math.min(3, Math.round(faltaL / 10)) : Math.min(1, Math.round(faltaL / 10)));
+    nGrasaSp = Math.max(0, Math.round((faltaL - nGrasaCp * 5) / 5));
+  }
+  armar();
+
+  const tiempos = tiemposPara(comidas);
+  const salida: Equivalentes = Object.fromEntries(tiempos.map((t) => [t, {}]));
+  for (const g of GRUPOS_SMAE) {
+    const n = dia[g.id] ?? 0;
+    if (!n) continue;
+    const porTiempo = repartir(n, tiempos, PESOS[familia(g.id)] ?? PESOS.aoa);
+    for (const t of tiempos) if (porTiempo[t]) (salida[t] as Partial<Record<GrupoSmae, number>>)[g.id] = porTiempo[t];
+  }
+  // Ningún tiempo de comida queda vacío: se le pasa un equivalente ligero (fruta, lácteo, oleaginosa…) de otro tiempo.
+  const cuenta = (t: TiempoComida) => Object.values(salida[t] ?? {}).reduce((x, n) => x + (n ?? 0), 0);
+  for (const vacio of tiempos.filter((t) => cuenta(t) === 0)) {
+    for (const g of ["frutas", "leche_d", "grasas_cp", "aoa_b", "aoa_mb", "aoa_m", "leguminosas", "cereales_sg"] as GrupoSmae[]) {
+      const origen = tiempos.filter((t) => t !== vacio && (salida[t]?.[g] ?? 0) > 0 && cuenta(t) > 2).sort((x, y) => (salida[y]?.[g] ?? 0) - (salida[x]?.[g] ?? 0))[0];
+      if (!origen) continue;
+      const o = salida[origen]!;
+      o[g] = (o[g] ?? 0) - 1;
+      if (!o[g]) delete o[g];
+      salida[vacio] = { ...salida[vacio], [g]: (salida[vacio]?.[g] ?? 0) + 1 };
+      break;
+    }
+  }
+  return salida;
+}

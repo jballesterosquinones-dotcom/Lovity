@@ -8,6 +8,7 @@ import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
 import { CONDICIONES, MEDICAMENTOS } from "@/data/cuestionario";
 import {
   ACTIVIDAD,
+  distribuirEquivalentes,
   EVITAR,
   GRUPOS_SMAE,
   NOMBRE_AREA,
@@ -18,6 +19,7 @@ import {
   porcentajes,
   requerimiento,
   TIEMPOS_COMIDA,
+  tiemposPara,
   totalesEquivalentes,
   type Area,
   type Dieta,
@@ -320,6 +322,7 @@ export function PlanAlimentacionMedico({
 
       {editando && (
         <EditorDieta
+          pacienteId={pacienteId}
           d={editando}
           alCambiar={setEditando}
           perfil={p ? { sexo: p.sexo, edad: edadEnAnios(p.fechaNacimiento), pesoKg: p.pesoKg, estaturaCm: p.estaturaCm } : null}
@@ -352,6 +355,7 @@ export function PlanAlimentacionMedico({
 }
 
 function EditorDieta({
+  pacienteId,
   d,
   alCambiar,
   perfil,
@@ -362,6 +366,7 @@ function EditorDieta({
   alCancelar,
   alGuardar,
 }: {
+  pacienteId: string;
   d: NuevaDieta;
   alCambiar: (d: NuevaDieta) => void;
   perfil: { sexo: "F" | "M"; edad: number; pesoKg: number; estaturaCm: number } | null;
@@ -376,7 +381,52 @@ function EditorDieta({
   const meta = { kcal: d.kcal ?? 0, proteina: d.proteina_g ?? 0, carbohidratos: d.carbohidratos_g ?? 0, grasa: d.grasa_g ?? 0 };
   const pct = porcentajes(meta.proteina, meta.carbohidratos, meta.grasa);
   // 3 comidas: desayuno, comida y cena; 4: más una colación; 5: dos colaciones.
-  const visibles: TiempoComida[] = d.comidas <= 3 ? ["desayuno", "comida", "cena"] : d.comidas === 4 ? ["desayuno", "colacion", "comida", "cena"] : ["desayuno", "colacion", "comida", "colacion_tarde", "cena"];
+  const visibles: TiempoComida[] = tiemposPara(d.comidas);
+  const [armando, setArmando] = useState<null | "calculo" | "ia">(null);
+  const [avisoArmado, setAvisoArmado] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  /** Metas de energía y macros: las que escribió el especialista o, si faltan, las calculadas con el perfil. */
+  const metasCompletas = (): NuevaDieta | null => {
+    if (d.proteina_g && d.carbohidratos_g && d.grasa_g) return d;
+    if (!perfil) return null;
+    const r = requerimiento({ ...perfil, actividad, objetivo: d.objetivo });
+    const kcal = d.kcal ?? r.kcal;
+    const prot = d.proteina_g ?? Math.round(perfil.pesoKg * 1.4);
+    const grasa = d.grasa_g ?? Math.round((kcal * 0.3) / 9);
+    const hc = d.carbohidratos_g ?? Math.max(0, Math.round((kcal - prot * 4 - grasa * 9) / 4));
+    return { ...d, kcal, proteina_g: prot, grasa_g: grasa, carbohidratos_g: hc };
+  };
+
+  const armar = async (conIA: boolean) => {
+    setAvisoArmado(null);
+    const base = metasCompletas();
+    if (!base) return setAvisoArmado({ ok: false, texto: "Escribe la meta de proteína, carbohidratos y grasas (o calcula el requerimiento) para armar el plan." });
+    const equivalentes = distribuirEquivalentes({ proteina: base.proteina_g!, carbohidratos: base.carbohidratos_g!, grasa: base.grasa_g! }, base.comidas, base);
+    const conEq = { ...base, equivalentes };
+    alCambiar(conEq);
+    if (!conIA) {
+      const t = totalesEquivalentes(equivalentes);
+      return setAvisoArmado({ ok: true, texto: `Equivalentes calculados: ${t.kcal} kcal · ${t.proteina} g proteína · ${t.carbohidratos} g carbohidratos · ${t.grasa} g grasas. Ajusta la tabla si lo necesitas.` });
+    }
+    setArmando("ia");
+    try {
+      const token = await tokenDeSesion();
+      const r = await fetch("/api/medico/dieta", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ paciente_id: pacienteId, plan: conEq }) }).catch(() => null);
+      if (!r) throw new Error("Sin conexión. Revisa tu internet e intenta de nuevo.");
+      const res = (await r.json().catch(() => ({}))) as { nombre?: string; indicaciones?: string; hidratacion?: string; incompleto?: boolean; error?: string };
+      if (!r.ok) throw new Error(res.error ?? "La IA no pudo generar el plan.");
+      alCambiar({ ...conEq, nombre: d.nombre && d.nombre !== "Plan de alimentación" ? d.nombre : res.nombre || conEq.nombre, indicaciones: res.indicaciones ?? conEq.indicaciones, hidratacion: res.hidratacion || conEq.hidratacion });
+      setAvisoArmado(
+        res.incompleto
+          ? { ok: false, texto: "Plan generado en parte: la IA no completó algunos menús o las indicaciones (puede estar saturada). Complétalo a mano o vuelve a intentarlo." }
+          : { ok: true, texto: "Plan generado: equivalentes calculados, menús de ejemplo e indicaciones. Revísalo y edita lo que quieras antes de enviarlo." },
+      );
+    } catch (e) {
+      setAvisoArmado({ ok: false, texto: `${e instanceof Error ? e.message : "La IA no pudo generar el plan."} Los equivalentes sí quedaron calculados; puedes escribir las indicaciones a mano.` });
+    } finally {
+      setArmando(null);
+    }
+  };
   const tiempos = TIEMPOS_COMIDA.filter((ti) => visibles.includes(ti.id));
   const num = (v: string) => (v === "" ? null : Number(v));
   const setEq = (ti: TiempoComida, g: GrupoSmae, v: string) => {
@@ -467,6 +517,31 @@ function EditorDieta({
         </div>
       </div>
 
+      {/* Cómo armar el plan: a mano, con cálculo automático o con IA */}
+      <div className="rounded-2xl border border-gold/40 bg-gold/10 p-4">
+        <p className="text-sm font-semibold">¿Cómo quieres armar el plan?</p>
+        <p className="mt-1 text-xs text-muted-foreground">Con las variables que elegiste arriba (objetivo, energía, macronutrientes, estilo, priorizar, evitar y comidas al día). Todo queda editable.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          <div className="rounded-xl bg-card p-3 text-sm">
+            <p className="font-semibold">Manual</p>
+            <p className="mt-1 text-xs text-muted-foreground">Llena la tabla de equivalentes y escribe las indicaciones tú.</p>
+          </div>
+          <button type="button" disabled={armando !== null} onClick={() => void armar(false)} className="rounded-xl border bg-card p-3 text-left text-sm transition hover:border-primary/40 disabled:opacity-60">
+            <span className="flex items-center gap-1.5 font-semibold">
+              <Calculator className="size-4 text-primary" aria-hidden /> Calcular equivalentes
+            </span>
+            <span className="mt-1 block text-xs text-muted-foreground">Reparte los equivalentes SMAE por comida para cuadrar con tu meta. Cálculo exacto, sin IA.</span>
+          </button>
+          <button type="button" disabled={armando !== null} onClick={() => void armar(true)} className="rounded-xl border border-primary/30 bg-primary p-3 text-left text-sm text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60">
+            <span className="flex items-center gap-1.5 font-semibold">
+              {armando === "ia" ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />} {armando === "ia" ? "Generando…" : "Generar plan con IA"}
+            </span>
+            <span className="mt-1 block text-xs opacity-85">Calcula los equivalentes y escribe menús de ejemplo, indicaciones e hidratación.</span>
+          </button>
+        </div>
+        {avisoArmado && <p className={cn("mt-3 rounded-xl px-3 py-2 text-sm", avisoArmado.ok ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn")}>{avisoArmado.texto}</p>}
+      </div>
+
       {/* Equivalentes */}
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -547,7 +622,7 @@ function EditorDieta({
       <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
         <label className="text-sm font-medium">
           Indicaciones para el paciente
-          <textarea rows={5} maxLength={4000} placeholder="Ejemplos de menú, horarios, cómo combinar, qué hacer en reuniones…" className={cn(CAMPO, "h-auto py-2")} value={d.indicaciones} onChange={(e) => alCambiar({ ...d, indicaciones: e.target.value })} />
+          <textarea rows={d.indicaciones.length > 400 ? 14 : 5} maxLength={4000} placeholder="Ejemplos de menú, horarios, cómo combinar, qué hacer en reuniones…" className={cn(CAMPO, "h-auto py-2")} value={d.indicaciones} onChange={(e) => alCambiar({ ...d, indicaciones: e.target.value })} />
         </label>
         <label className="text-sm font-medium">
           Hidratación

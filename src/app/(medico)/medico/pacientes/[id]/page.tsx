@@ -15,6 +15,8 @@ import { Badge, Boton, Card, Cargando, Confirmar, EstadoBadge, PageHeader, Secci
 import { BIOMARCADOR_POR_CLAVE } from "@/data/biomarcadores";
 import { CONDICIONES, MEDICAMENTOS } from "@/data/cuestionario";
 import { PEPTIDOS } from "@/data/peptidos";
+import { dosisSugerida, FICHAS, frecuenciaSugerida } from "@/data/fichas-peptidos";
+import { FichaAplicacionBloque } from "@/components/ficha-aplicacion";
 import { calcularAlertas, ultimaActividad, type Severidad } from "@/lib/alertas";
 import { edadEnAnios, estadoImc, evaluarBiomarcador, formatoNumero, hoyISO, imc, phenoAge, valoresActuales } from "@/lib/calculos";
 import {
@@ -429,6 +431,7 @@ function Indicaciones({
             className="grid gap-3 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
+              if (form.tipo === "peptido" && !FICHAS[form.ref]) return setError("Elige el péptido del listado de Lovity para enviar su protocolo al paciente.");
               void correr(async () => {
                 await crearIndicacion(pacienteId, medicoId, { ...form, cada_dias: form.frecuencia === "personalizada" ? form.cada_dias : null, fin: form.fin || null });
                 setForm({ ...VACIA, inicio: hoyISO() });
@@ -447,6 +450,17 @@ function Indicaciones({
               </select>
               {area === "nutricion" && <span className="mt-1 block text-xs text-muted-foreground">Medicamentos y péptidos los indica personal médico.</span>}
             </label>
+            {form.tipo === "peptido" ? (
+              <SelectorPeptido
+                elegido={form.ref}
+                alElegir={(id) => {
+                  const f = FICHAS[id];
+                  const p = PEPTIDOS.find((x) => x.id === id);
+                  if (!f || !p) return;
+                  setForm({ ...form, ref: id, nombre: p.nombre, dosis: dosisSugerida(f), frecuencia: frecuenciaSugerida(f), cada_dias: frecuenciaSugerida(f) === "personalizada" ? (form.cada_dias ?? 2) : null });
+                }}
+              />
+            ) : (
             <label className="text-sm sm:col-span-2">
               {tipoActual?.nombre ?? "Nombre"} <span className="text-muted-foreground">· {tipoActual?.ayuda}</span>
               <input
@@ -469,6 +483,7 @@ function Indicaciones({
                 </datalist>
               )}
             </label>
+            )}
             <label className="text-sm">
               {tipoActual?.conDosis ? "Dosis" : "Detalle (opcional)"}
               <input required={tipoActual?.conDosis} maxLength={80} placeholder={tipoActual?.conDosis ? "p. ej. 500 mg" : "p. ej. 30 min de caminata"} className={CAMPO} value={form.dosis} onChange={(e) => setForm({ ...form, dosis: e.target.value })} />
@@ -498,8 +513,8 @@ function Indicaciones({
               <input type="date" className={CAMPO} value={form.fin ?? ""} onChange={(e) => setForm({ ...form, fin: e.target.value || null })} />
             </label>
             <label className="text-sm sm:col-span-2">
-              Instrucciones para el paciente
-              <textarea rows={3} maxLength={1000} className={CAMPO} value={form.instrucciones} onChange={(e) => setForm({ ...form, instrucciones: e.target.value })} />
+              {form.tipo === "peptido" ? "Indicaciones adicionales (opcional) · el paciente recibe el protocolo completo de Lovity" : "Instrucciones para el paciente"}
+              <textarea rows={3} placeholder={form.tipo === "peptido" ? "p. ej. Aplicar por la noche; avísame si la náusea dura más de 3 días" : undefined} maxLength={1000} className={CAMPO} value={form.instrucciones} onChange={(e) => setForm({ ...form, instrucciones: e.target.value })} />
             </label>
             {error && <p className="text-sm text-risk sm:col-span-2">{error}</p>}
             <div className="flex gap-3 sm:col-span-2">
@@ -524,6 +539,7 @@ function Indicaciones({
                 <p className="font-semibold">{i.nombre}</p>
                 <span className="flex gap-2">
                   <Badge tone="neutral">{NOMBRE_TIPO[i.tipo] ?? i.tipo}</Badge>
+                  {i.tipo === "peptido" && FICHAS[i.ref] && <Badge tone="ok">Protocolo Lovity enviado</Badge>}
                   <Badge tone={i.estado === "activa" ? "primary" : "neutral"}>{mayuscula(i.estado)}</Badge>
                 </span>
               </div>
@@ -664,3 +680,66 @@ function Notas({ pacienteId, medicoId, lista, alCambiar }: { pacienteId: string;
 }
 
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Péptidos del listado de Lovity con protocolo de aplicación cargado. */
+const PEPTIDOS_CON_FICHA = PEPTIDOS.filter((p) => FICHAS[p.id]);
+
+/** Elección del péptido: tarjetas del listado de Lovity y vista previa del protocolo que recibirá el paciente. */
+function SelectorPeptido({ elegido, alElegir }: { elegido: string; alElegir: (id: string) => void }) {
+  const [completa, setCompleta] = useState(false);
+  const f = FICHAS[elegido];
+  return (
+    <div className="text-sm sm:col-span-2">
+      <p>
+        Péptido <span className="text-muted-foreground">· del listado de Lovity, con su protocolo de aplicación</span>
+      </p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {PEPTIDOS_CON_FICHA.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-pressed={elegido === p.id}
+            onClick={() => {
+              alElegir(p.id);
+              setCompleta(false);
+            }}
+            className={cn("rounded-xl border p-3 text-left transition", elegido === p.id ? "border-primary bg-primary-soft ring-2 ring-primary/30" : "bg-card hover:border-primary/40")}
+          >
+            <span className="block font-semibold">{p.nombre}</span>
+            <span className="block text-xs text-muted-foreground">{FICHAS[p.id].categoria}</span>
+          </button>
+        ))}
+      </div>
+      {f && (
+        <div className="mt-3 rounded-xl border-2 border-primary/20 bg-muted/30 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold">Protocolo que recibirá el paciente</p>
+            <button type="button" className="text-xs font-semibold text-primary" onClick={() => setCompleta(!completa)}>
+              {completa ? "Ocultar ficha completa" : "Ver ficha completa"}
+            </button>
+          </div>
+          {completa ? (
+            <div className="mt-3">
+              <FichaAplicacionBloque f={f} />
+            </div>
+          ) : (
+            <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+              {[
+                ["Para qué", f.resumen],
+                ["Frecuencia y vía", f.frecuencia],
+                ["Dosis en jeringa", f.jeringa.texto],
+                ["Ciclo", f.ciclo],
+              ].map(([t, v]) => (
+                <div key={t}>
+                  <dt className="text-xs font-semibold text-muted-foreground">{t}</dt>
+                  <dd className="text-sm">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">Precargamos la dosis inicial y la frecuencia de la ficha; ajústalas a tu criterio.</p>
+        </div>
+      )}
+    </div>
+  );
+}

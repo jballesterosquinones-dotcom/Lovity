@@ -4,7 +4,9 @@ import { PlanAlimentacionPaciente } from "@/components/plan-alimentacion";
 import { NOMBRE_AREA, NOMBRE_TIPO } from "@/data/nutricion-clinica";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarPlus, Check, ChevronDown, KeyRound, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
+import { CalendarPlus, Check, ChevronDown, ClipboardList, KeyRound, ShieldCheck, Stethoscope, Syringe, UserPlus } from "lucide-react";
+import { FICHAS } from "@/data/fichas-peptidos";
+import { FichaAplicacionBloque } from "@/components/ficha-aplicacion";
 import Link from "next/link";
 import { Chat } from "@/components/chat";
 import { Badge, Boton, BotonLink, Card, Cargando, Confirmar, PageHeader, SeccionTitulo } from "@/components/kit";
@@ -312,6 +314,9 @@ function TarjetaDirectorio({ d, alVincular }: { d: EspecialistaDirectorio; alVin
 /** Indicación del médico; el paciente la agrega a su seguimiento y recibe los ajustes de dosis con un clic. */
 function IndicacionCard({ i, medico }: { i: Indicacion; medico: string }) {
   const datos = useDatos();
+  // Péptido del listado de Lovity: el paciente recibe su protocolo de aplicación.
+  const ficha = i.tipo === "peptido" ? FICHAS[i.ref] : undefined;
+  const [verProtocolo, setVerProtocolo] = useState(false);
   const enSeguimiento = datos?.registro?.tratamientos.find((t) => t.indicacionId === i.id);
   const dosisActual = enSeguimiento?.dosis.at(-1)?.cantidad;
   const ajustada = enSeguimiento && dosisActual !== i.dosis;
@@ -362,7 +367,35 @@ function IndicacionCard({ i, medico }: { i: Indicacion; medico: string }) {
         {i.fin ? ` hasta ${fechaCorta(i.fin)}` : ""}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">Indicado por {medico}</p>
-      {i.instrucciones && <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm">{i.instrucciones}</p>}
+      {ficha && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-primary-soft px-4 py-3 text-sm">
+          <Syringe className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="flex-1">
+            <b>Tu especialista te indicó:</b> {i.dosis || "dosis según protocolo"} · {textoFrecuencia(i).toLowerCase()}
+          </span>
+        </div>
+      )}
+      {i.instrucciones && (
+        <p className="mt-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          {ficha && <b className="block text-xs text-muted-foreground">Indicaciones de tu especialista</b>}
+          {i.instrucciones}
+        </p>
+      )}
+      {ficha && (
+        <div className="mt-3 rounded-xl border">
+          <button type="button" aria-expanded={verProtocolo} onClick={() => setVerProtocolo(!verProtocolo)} className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold">
+            <ClipboardList className="size-4 text-primary" aria-hidden />
+            <span className="flex-1">{verProtocolo ? "Ocultar protocolo de aplicación" : "Ver protocolo de aplicación"}</span>
+            <span className="hidden text-xs font-normal text-muted-foreground sm:inline">Reconstitución, jeringa, ciclo y señales de alerta</span>
+            <ChevronDown className={`size-4 text-muted-foreground transition-transform ${verProtocolo ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {verProtocolo && (
+            <div className="border-t p-4 text-sm">
+              <FichaAplicacionBloque f={ficha} />
+            </div>
+          )}
+        </div>
+      )}
       {i.estado === "activa" && datos && seguible && (
         <div className="mt-4">
           {!enSeguimiento ? (

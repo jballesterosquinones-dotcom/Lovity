@@ -206,3 +206,14 @@ export const FICHAS: Record<string, FichaAplicacion> = {
     notas: ["Los protocolos habituales usan 5 a 10 mg al día durante 10 a 20 días seguidos."],
   },
 };
+
+/** Frecuencia del tratamiento que sugiere la ficha (el especialista puede cambiarla). */
+export function frecuenciaSugerida(f: FichaAplicacion): "diaria" | "semanal" | "personalizada" {
+  const t = f.frecuencia.toLowerCase();
+  if (/una vez (por|a la) semana|semanal/.test(t)) return "semanal";
+  if (/diari|cada (mañana|noche|día)|al día|lunes a viernes/.test(t)) return "diaria";
+  return "personalizada";
+}
+
+/** Dosis inicial que sugiere la ficha: primer nivel de la tabla o la dosis en jeringa. */
+export const dosisSugerida = (f: FichaAplicacion) => (f.tabla?.[0] ? `${f.tabla[0].dosis} (${f.tabla[0].jeringa})` : f.jeringa.texto).slice(0, 80);

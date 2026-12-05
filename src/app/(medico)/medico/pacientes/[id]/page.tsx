@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, Pause, Play, Plus, Square, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Eye, EyeOff, Pause, Play, Plus, Square, Syringe, Trash2 } from "lucide-react";
 import { Chat } from "@/components/chat";
 import { ControlGlucemicoMedico } from "@/components/diabetes-medico";
 import { ResumenHistoriaMedico } from "@/components/historia-tarjetas";
@@ -55,6 +55,11 @@ export default function ExpedientePacientePage() {
   const [dieta, setDieta] = useState<Dieta | null>(null);
   const [borrador, setBorrador] = useState<NuevaDieta | null>(null);
   const [prefill, setPrefill] = useState<Partial<NuevaIndicacion> | null>(null);
+  // Atajo "Recetar péptido": abre el formulario con el tipo Péptido y lleva la pantalla hasta él.
+  const recetarPeptido = () => {
+    setPrefill({ tipo: "peptido", nombre: "", ref: "", dosis: "", frecuencia: "semanal" });
+    setTimeout(() => document.getElementById("tratamientos")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
 
   const recargarClinica = useCallback(async () => {
     const [n, i, d] = await Promise.all([notasDe(id), indicacionesDe(id), dietaActivaDe(id).catch(() => null)]);
@@ -102,6 +107,24 @@ export default function ExpedientePacientePage() {
             : `${paciente.correo} · aún no completa su perfil`
         }
       />
+      {medico && tiposPermitidos(medico.area).includes("peptido") && (
+        <button
+          type="button"
+          onClick={recetarPeptido}
+          className="group mb-6 flex w-full items-center gap-4 rounded-2xl bg-primary p-5 text-left text-primary-foreground shadow-elevated transition hover:bg-primary/95"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gold text-espresso">
+            <Syringe className="size-6" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-heading text-xl font-medium">Recetar péptido</span>
+            <span className="block text-sm text-primary-foreground/80">Elige del listado de Lovity; tu paciente recibe la dosis que indiques y el protocolo de aplicación completo.</span>
+          </span>
+          <span className="hidden items-center gap-1 rounded-xl bg-white/15 px-4 py-2 text-sm font-semibold sm:inline-flex">
+            Nuevo tratamiento <ChevronRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+          </span>
+        </button>
+      )}
       <ResumenHistoriaMedico pacienteId={id} />
       <div className="mt-10" />
       {datos ? <Clinico datos={datos} /> : <Card className="text-sm text-muted-foreground">El paciente aún no tiene datos guardados en su expediente.</Card>}
@@ -136,7 +159,7 @@ export default function ExpedientePacientePage() {
       {medico && (
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <div id="indicaciones" className="scroll-mt-24">
-            <Indicaciones pacienteId={id} medicoId={medico.user_id} area={medico.area} lista={indicaciones} alCambiar={recargarClinica} prefill={prefill} />
+            <Indicaciones pacienteId={id} medicoId={medico.user_id} area={medico.area} lista={indicaciones} alCambiar={recargarClinica} prefill={prefill} alRecetarPeptido={recetarPeptido} />
           </div>
           <Notas pacienteId={id} medicoId={medico.user_id} lista={notas} alCambiar={recargarClinica} />
         </div>
@@ -377,7 +400,9 @@ function Indicaciones({
   lista,
   alCambiar,
   prefill,
+  alRecetarPeptido,
 }: {
+  alRecetarPeptido?: () => void;
   pacienteId: string;
   medicoId: string;
   area: Area;
@@ -415,14 +440,21 @@ function Indicaciones({
   };
 
   return (
-    <section>
-      <div className="mb-3 flex items-center justify-between">
+    <section id="tratamientos" className="scroll-mt-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SeccionTitulo cuenta={lista.length} className="mb-0">
           Tratamientos e indicaciones
         </SeccionTitulo>
-        <Boton variant="secondary" onClick={() => setAbierto(!abierto)}>
-          <Plus className="size-4" aria-hidden /> Nuevo tratamiento
-        </Boton>
+        <div className="flex flex-wrap gap-2">
+          {permitidos.includes("peptido") && alRecetarPeptido && (
+            <Boton onClick={alRecetarPeptido}>
+              <Syringe className="size-4" aria-hidden /> Recetar péptido de Lovity
+            </Boton>
+          )}
+          <Boton variant="secondary" onClick={() => setAbierto(!abierto)}>
+            <Plus className="size-4" aria-hidden /> {permitidos.includes("peptido") ? "Otro tratamiento" : "Nuevo tratamiento"}
+          </Boton>
+        </div>
       </div>
 
       {abierto && (

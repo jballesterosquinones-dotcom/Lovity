@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Apple, Coffee, Cookie, Moon, Pencil, Plus, Trash2, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { Apple, ChefHat, ChevronDown, Clock, Coffee, Cookie, Lightbulb, LoaderCircle, Moon, Pencil, Plus, Sparkles, Trash2, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import { GRUPO_CORTO, GRUPOS_SMAE, TIEMPOS_COMIDA, tiemposPara, type Equivalentes, type MenuOpcion, type MenuTiempo, type TiempoComida } from "@/data/nutricion-clinica";
 import { cn } from "@/lib/utils";
 
 const ICONO: Record<TiempoComida, LucideIcon> = { desayuno: Coffee, colacion: Apple, comida: UtensilsCrossed, colacion_tarde: Cookie, cena: Moon };
 const nombreTiempo = (t: TiempoComida) => TIEMPOS_COMIDA.find((x) => x.id === t)?.nombre ?? t;
+
+/** Generador de recetas con IA (lo pasa el editor del especialista). Devuelve el platillo con su receta. */
+export type GenerarReceta = (tiempo: TiempoComida, base?: MenuOpcion, idea?: string) => Promise<MenuOpcion>;
+const MAX_OPCIONES = 4;
 
 /** Porciones del tiempo de comida en lenguaje claro: "2 Cereal · 1 Proteína magra · 1 Grasa". */
 function porciones(eq: Equivalentes, t: TiempoComida) {
@@ -17,7 +21,7 @@ function porciones(eq: Equivalentes, t: TiempoComida) {
  * Menús de ejemplo del plan de alimentación: una tarjeta por tiempo de comida (según las comidas al día elegidas),
  * con sus porciones y hasta 3 opciones de platillo. En el editor del especialista se pueden editar, quitar o agregar.
  */
-export function MenusEjemplo({ menus, equivalentes, comidas, editable = false, alCambiar }: { menus: MenuTiempo[]; equivalentes: Equivalentes; comidas: number; editable?: boolean; alCambiar?: (m: MenuTiempo[]) => void }) {
+export function MenusEjemplo({ menus, equivalentes, comidas, editable = false, alCambiar, generarReceta }: { menus: MenuTiempo[]; equivalentes: Equivalentes; comidas: number; editable?: boolean; alCambiar?: (m: MenuTiempo[]) => void; generarReceta?: GenerarReceta }) {
   const tiempos = tiemposPara(comidas).filter((t) => editable || menus.some((m) => m.tiempo === t && m.opciones.length));
   if (!tiempos.length) return null;
 
@@ -36,16 +40,57 @@ export function MenusEjemplo({ menus, equivalentes, comidas, editable = false, a
       </div>
       <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {tiempos.map((t) => (
-          <TarjetaTiempo key={t} tiempo={t} opciones={menus.find((m) => m.tiempo === t)?.opciones ?? []} porciones={porciones(equivalentes, t)} editable={editable} alCambiar={(o) => cambiarTiempo(t, o)} />
+          <TarjetaTiempo key={t} tiempo={t} opciones={menus.find((m) => m.tiempo === t)?.opciones ?? []} porciones={porciones(equivalentes, t)} editable={editable} alCambiar={(o) => cambiarTiempo(t, o)} generarReceta={editable && generarReceta && porciones(equivalentes, t).length ? (base, idea) => generarReceta(t, base, idea) : undefined} />
         ))}
       </div>
     </div>
   );
 }
 
-function TarjetaTiempo({ tiempo, opciones, porciones, editable, alCambiar }: { tiempo: TiempoComida; opciones: MenuOpcion[]; porciones: (readonly [string, number])[]; editable: boolean; alCambiar: (o: MenuOpcion[]) => void }) {
+function TarjetaTiempo({
+  tiempo,
+  opciones,
+  porciones,
+  editable,
+  alCambiar,
+  generarReceta,
+}: {
+  tiempo: TiempoComida;
+  opciones: MenuOpcion[];
+  porciones: (readonly [string, number])[];
+  editable: boolean;
+  alCambiar: (o: MenuOpcion[]) => void;
+  generarReceta?: (base?: MenuOpcion, idea?: string) => Promise<MenuOpcion>;
+}) {
   const [elegida, setElegida] = useState(0);
   const [editando, setEditando] = useState(false);
+  const [verReceta, setVerReceta] = useState(false);
+  const [pidiendo, setPidiendo] = useState<null | "preparacion" | "nueva">(null);
+  const [idea, setIdea] = useState<string | null>(null);
+  const [errorIA, setErrorIA] = useState<string | null>(null);
+
+  const conIA = async (modo: "preparacion" | "nueva") => {
+    if (!generarReceta) return;
+    setPidiendo(modo);
+    setErrorIA(null);
+    try {
+      if (modo === "preparacion" && op) {
+        const r = await generarReceta(op);
+        alCambiar(opciones.map((o, k) => (k === i ? { ...o, receta: r.receta } : o)));
+        setVerReceta(true);
+      } else {
+        const r = await generarReceta(undefined, idea ?? "");
+        alCambiar([...opciones, r]);
+        setElegida(opciones.length);
+        setIdea(null);
+        setVerReceta(true);
+      }
+    } catch (e) {
+      setErrorIA(e instanceof Error ? e.message : "La IA no pudo generar la receta.");
+    } finally {
+      setPidiendo(null);
+    }
+  };
   const i = Math.min(elegida, Math.max(0, opciones.length - 1));
   const op = opciones[i];
   const Icono = ICONO[tiempo];
@@ -72,7 +117,7 @@ function TarjetaTiempo({ tiempo, opciones, porciones, editable, alCambiar }: { t
         {opciones.length > 1 && (
           <div className="mb-3 inline-flex self-start rounded-lg bg-muted p-0.5" role="tablist" aria-label={`Opciones de ${nombreTiempo(tiempo)}`}>
             {opciones.map((_, k) => (
-              <button key={k} type="button" role="tab" aria-selected={k === i} onClick={() => { setElegida(k); setEditando(false); }} className={cn("h-7 rounded-md px-3 text-xs font-semibold", k === i ? "bg-card shadow-sm" : "text-muted-foreground")}>
+              <button key={k} type="button" role="tab" aria-selected={k === i} onClick={() => { setElegida(k); setEditando(false); setVerReceta(false); }} className={cn("h-7 rounded-md px-3 text-xs font-semibold", k === i ? "bg-card shadow-sm" : "text-muted-foreground")}>
                 Opción {k + 1}
               </button>
             ))}
@@ -90,10 +135,69 @@ function TarjetaTiempo({ tiempo, opciones, porciones, editable, alCambiar }: { t
                 </li>
               ))}
             </ul>
+            {op.receta && op.receta.pasos.length > 0 && (
+              <div className="mt-3 rounded-xl border bg-muted/30">
+                <button type="button" aria-expanded={verReceta} onClick={() => setVerReceta(!verReceta)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold">
+                  <ChefHat className="size-4 text-primary" aria-hidden />
+                  <span className="flex-1">{verReceta ? "Ocultar preparación" : "Ver preparación"}</span>
+                  {op.receta.minutos ? (
+                    <span className="inline-flex items-center gap-1 font-normal text-muted-foreground">
+                      <Clock className="size-3.5" aria-hidden /> {op.receta.minutos} min
+                    </span>
+                  ) : null}
+                  <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", verReceta && "rotate-180")} aria-hidden />
+                </button>
+                {verReceta && (
+                  <div className="border-t px-3 py-3">
+                    <ol className="space-y-2 text-sm">
+                      {op.receta.pasos.map((p, k) => (
+                        <li key={k} className="flex gap-2.5">
+                          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">{k + 1}</span>
+                          <span className="leading-snug">{p}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {op.receta.consejo && (
+                      <p className="mt-3 flex gap-2 rounded-lg bg-gold/10 px-3 py-2 text-xs leading-snug">
+                        <Lightbulb className="size-4 shrink-0 text-gold" aria-hidden /> {op.receta.consejo}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
         {op && editando && <EditorOpcion opcion={op} alGuardar={(o) => { guardarOpcion(o); setEditando(false); }} alCancelar={() => setEditando(false)} />}
         {!op && <p className="text-sm text-muted-foreground">{editable ? "Sin menú de ejemplo. Genéralo con IA o agrega uno." : "—"}</p>}
+
+        {generarReceta && !editando && (
+          <div className="mt-4 space-y-2">
+            {idea !== null && (
+              <div className="flex gap-2">
+                <input autoFocus maxLength={120} value={idea} onChange={(e) => setIdea(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void conIA("nueva")} placeholder="Idea opcional: con pescado, sin horno, rápida…" className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 text-xs outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
+                <button type="button" disabled={pidiendo !== null} onClick={() => void conIA("nueva")} className="h-9 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground disabled:opacity-60">
+                  Generar
+                </button>
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {op && (
+                <button type="button" disabled={pidiendo !== null} onClick={() => void conIA("preparacion")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gold/50 bg-gold/10 px-2.5 text-xs font-semibold disabled:opacity-60">
+                  {pidiendo === "preparacion" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <ChefHat className="size-3.5" aria-hidden />}
+                  {pidiendo === "preparacion" ? "Escribiendo receta…" : op.receta ? "Rehacer preparación" : "Preparación con IA"}
+                </button>
+              )}
+              {opciones.length < MAX_OPCIONES && (
+                <button type="button" disabled={pidiendo !== null} onClick={() => (idea === null ? setIdea("") : void conIA("nueva"))} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-gold/50 bg-gold/10 px-2.5 text-xs font-semibold disabled:opacity-60">
+                  {pidiendo === "nueva" ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : <Sparkles className="size-3.5" aria-hidden />}
+                  {pidiendo === "nueva" ? "Creando receta…" : "Nueva receta con IA"}
+                </button>
+              )}
+            </div>
+            {errorIA && <p className="text-xs text-risk">{errorIA}</p>}
+          </div>
+        )}
 
         {editable && !editando && (
           <div className="mt-auto flex flex-wrap gap-3 pt-4 text-xs font-semibold">
@@ -102,7 +206,7 @@ function TarjetaTiempo({ tiempo, opciones, porciones, editable, alCambiar }: { t
                 <Pencil className="size-3.5" aria-hidden /> Editar
               </button>
             )}
-            {opciones.length < 3 && (
+            {opciones.length < MAX_OPCIONES && (
               <button
                 type="button"
                 className="inline-flex items-center gap-1 text-primary"
@@ -145,7 +249,7 @@ function EditorOpcion({ opcion, alGuardar, alCancelar }: { opcion: MenuOpcion; a
         <button
           type="button"
           className="rounded-lg bg-primary px-3 py-1.5 text-primary-foreground"
-          onClick={() => alGuardar({ titulo: titulo.trim() || "Platillo", alimentos: alimentos.split("\n").map((a) => a.trim()).filter(Boolean).slice(0, 10) })}
+          onClick={() => alGuardar({ ...opcion, titulo: titulo.trim() || "Platillo", alimentos: alimentos.split("\n").map((a) => a.trim()).filter(Boolean).slice(0, 10) })}
         >
           Listo
         </button>

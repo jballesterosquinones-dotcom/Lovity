@@ -26,6 +26,7 @@ import {
   type Dieta,
   type Equivalentes,
   type GrupoSmae,
+  type MenuOpcion,
   type NuevaDieta,
   type TiempoComida,
   type TipoIndicacion,
@@ -634,7 +635,21 @@ function EditorDieta({
         </div>
       </div>
 
-      <MenusEjemplo menus={d.menus} equivalentes={d.equivalentes} comidas={d.comidas} editable alCambiar={(menus) => alCambiar({ ...d, menus })} />
+      <MenusEjemplo
+        menus={d.menus}
+        equivalentes={d.equivalentes}
+        comidas={d.comidas}
+        editable
+        alCambiar={(menus) => alCambiar({ ...d, menus })}
+        generarReceta={async (tiempo, base, idea) => {
+          const token = await tokenDeSesion();
+          const r = await fetch("/api/medico/receta", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ paciente_id: pacienteId, plan: d, tiempo, base, idea }) }).catch(() => null);
+          if (!r) throw new Error("Sin conexión. Revisa tu internet e intenta de nuevo.");
+          const res = (await r.json().catch(() => ({}))) as MenuOpcion & { error?: string };
+          if (!r.ok || !res.titulo) throw new Error(res.error ?? "La IA no pudo generar la receta.");
+          return { titulo: res.titulo, alimentos: res.alimentos, receta: res.receta };
+        }}
+      />
 
       <div className="grid gap-3 sm:grid-cols-[1fr_16rem]">
         <label className="text-sm font-medium">

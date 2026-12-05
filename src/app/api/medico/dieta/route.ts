@@ -1,10 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
-import { ALERGIAS, INTOLERANCIAS, PATRONES, TIEMPOS_COCINA, PRESUPUESTOS } from "@/data/alimentacion";
-import { CONDICIONES } from "@/data/cuestionario";
-import { EVITAR, GRUPOS_SMAE, PATRONES_DIETA, PRIORIZAR, TIEMPOS_COMIDA, tiemposPara, type Equivalentes, type GrupoSmae } from "@/data/nutricion-clinica";
-import { edadEnAnios } from "@/lib/calculos";
-import { dentroDelLimite, pedirJSON, texto, usuarioDeSesion } from "@/lib/ia-servidor";
-import type { Perfil } from "@/lib/tipos";
+import { TIEMPOS_COMIDA, tiemposPara } from "@/data/nutricion-clinica";
+import { accesoEspecialista, contextoPaciente, equivalentesLimpios, equivalentesParaIA, num, variablesPlan } from "@/lib/dieta-servidor";
+import { pedirJSON, texto } from "@/lib/ia-servidor";
 
 /**
  * Plan de alimentación con IA para el especialista. Los equivalentes SMAE ya vienen calculados (cálculo exacto en el
@@ -50,72 +46,23 @@ Recibes el plan y los equivalentes SMAE YA CALCULADOS de cada tiempo de comida. 
 - "nombre": nombre corto del plan con el objetivo y las kcal (p. ej. "Plan mediterráneo de reducción · 1,600 kcal").
 Sé conciso: sin explicaciones adicionales.`;
 
-const lista = (x: unknown, permitidos: string[]) => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string" && permitidos.includes(v)) : []);
-const num = (x: unknown, min: number, max: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(min, Math.round(x))) : null);
-const nombreDe = (catalogo: readonly { id: string; texto: string }[], id: string) => catalogo.find((c) => c.id === id)?.texto ?? id;
 
 export async function POST(request: Request) {
-  const uid = await usuarioDeSesion(request);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const servicio = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!uid) return Response.json({ error: "Sesión no válida." }, { status: 401 });
-  if (!url || !servicio) return Response.json({ error: "El servidor no está configurado." }, { status: 503 });
-  const admin = createClient(url, servicio, { auth: { persistSession: false } });
-
   const b = (await request.json().catch(() => null)) as { paciente_id?: unknown; plan?: Record<string, unknown> } | null;
-  const pacienteId = typeof b?.paciente_id === "string" && /^[0-9a-f-]{36}$/.test(b.paciente_id) ? b.paciente_id : null;
   const p = b?.plan;
-  if (!pacienteId || !p || typeof p !== "object") return Response.json({ error: "Solicitud no válida." }, { status: 400 });
+  if (!p || typeof p !== "object") return Response.json({ error: "Solicitud no válida." }, { status: 400 });
+  const acceso = await accesoEspecialista(request, b?.paciente_id, { clave: "dieta", porHora: 20 });
+  if (acceso instanceof Response) return acceso;
 
-  const { data: medico } = await admin.from("medicos").select("activo").eq("user_id", uid).maybeSingle<{ activo: boolean }>();
-  if (!medico?.activo) return Response.json({ error: "Solo los especialistas activos pueden usar la IA." }, { status: 403 });
-  const { data: vinculo } = await admin.from("asignaciones").select("estado").eq("medico_id", uid).eq("paciente_id", pacienteId).eq("estado", "activa").maybeSingle();
-  if (!vinculo) return Response.json({ error: "Este paciente no está vinculado contigo." }, { status: 403 });
-  if (!dentroDelLimite(`dieta:${uid}`, 20)) return Response.json({ error: "Llegaste al límite de planes con IA por ahora. Intenta en un rato." }, { status: 429 });
-
-  // Variables del plan (validadas contra los catálogos) y equivalentes por tiempo.
-  const comidas = num(p.comidas, 3, 5) ?? 5;
-  const tiempos = tiemposPara(comidas);
-  const eqCrudo = (p.equivalentes ?? {}) as Record<string, Record<string, unknown>>;
-  const equivalentes: Equivalentes = Object.fromEntries(
-    tiempos.map((t) => [t, Object.fromEntries(GRUPOS_SMAE.map((g) => [g.id, num(eqCrudo[t]?.[g.id], 0, 15) ?? 0]).filter(([, n]) => (n as number) > 0))]),
-  );
+  const tiempos = tiemposPara(num(p.comidas, 3, 5) ?? 5);
+  const equivalentes = equivalentesLimpios(p.equivalentes, tiempos);
   const conEquivalentes = tiempos.filter((t) => Object.keys(equivalentes[t] ?? {}).length);
   if (!conEquivalentes.length) return Response.json({ error: "Primero calcula o llena los equivalentes del plan." }, { status: 400 });
 
-  // Contexto anónimo del paciente.
-  const { data: exp } = await admin.from("expedientes").select("perfil").eq("user_id", pacienteId).maybeSingle<{ perfil: Perfil | null }>();
-  const perfil = exp?.perfil;
-  const a = perfil?.alimentacion;
   const entrada = {
-    paciente: perfil
-      ? {
-          sexo: perfil.sexo === "F" ? "mujer" : "hombre",
-          edad: perfil.fechaNacimiento ? edadEnAnios(perfil.fechaNacimiento) : null,
-          condiciones: (perfil.condiciones ?? []).map((c) => nombreDe(CONDICIONES, c)),
-          como_come: a ? nombreDe(PATRONES, a.patron) : null,
-          alergias: (a?.alergias ?? []).map((x) => nombreDe(ALERGIAS, x)),
-          intolerancias: (a?.intolerancias ?? []).map((x) => nombreDe(INTOLERANCIAS, x)),
-          no_come: texto(a?.noCome ?? "", 300),
-          tiempo_para_cocinar: a?.tiempoCocina ? nombreDe(TIEMPOS_COCINA, a.tiempoCocina) : null,
-          presupuesto: a?.presupuesto ? nombreDe(PRESUPUESTOS, a.presupuesto) : null,
-        }
-      : null,
-    plan: {
-      objetivo: texto(String(p.objetivo ?? ""), 60),
-      kcal: num(p.kcal, 800, 6000),
-      proteina_g: num(p.proteina_g, 0, 600),
-      carbohidratos_g: num(p.carbohidratos_g, 0, 1000),
-      grasa_g: num(p.grasa_g, 0, 400),
-      estilo: lista(p.patron, PATRONES_DIETA),
-      priorizar: lista(p.priorizar, PRIORIZAR),
-      evitar: lista(p.evitar, EVITAR),
-    },
-    equivalentes_por_tiempo: conEquivalentes.map((t) => ({
-      tiempo: t,
-      nombre: TIEMPOS_COMIDA.find((x) => x.id === t)!.nombre,
-      equivalentes: Object.entries(equivalentes[t] ?? {}).map(([g, n]) => ({ grupo: GRUPOS_SMAE.find((x) => x.id === (g as GrupoSmae))!.nombre, cantidad: n, ejemplo_de_porcion: GRUPOS_SMAE.find((x) => x.id === g)!.ejemplo })),
-    })),
+    paciente: await contextoPaciente(acceso.admin, acceso.pacienteId),
+    plan: variablesPlan(p),
+    equivalentes_por_tiempo: conEquivalentes.map((t) => equivalentesParaIA(equivalentes, t)),
   };
 
   // Una sola solicitud por plan (el nivel gratuito de Gemini permite pocas solicitudes al día).

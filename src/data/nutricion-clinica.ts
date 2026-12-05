@@ -150,7 +150,8 @@ export const PRIORIZAR = [
   "Proteína en el desayuno",
 ];
 
-export type MenuOpcion = { titulo: string; alimentos: string[] };
+export type Receta = { minutos: number | null; pasos: string[]; consejo: string };
+export type MenuOpcion = { titulo: string; alimentos: string[]; receta?: Receta };
 export type MenuTiempo = { tiempo: TiempoComida; opciones: MenuOpcion[] };
 
 /** Nombre corto de cada grupo para mostrar las porciones de un tiempo de comida. */
